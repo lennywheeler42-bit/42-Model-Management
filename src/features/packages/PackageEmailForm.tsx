@@ -101,8 +101,9 @@ export function PackageEmailForm({ packages, agencies, preselected, template, ma
           <button type="button" aria-label={`Remove ${agency.name}`} title="Remove" onClick={() => setAgencyIds(agencyIds.filter((id) => id !== agency.id))} className="rounded border border-[#e7e7e3] p-1.5 text-[#5f615b] hover:border-[#20211f] hover:text-[#20211f]"><X size={13} aria-hidden /></button>
         </li>)}</ul>}
         <SelectField label={chosen.length ? "Add another agency" : "Agency"} name="agency" className="mt-3" value="" onChange={(id) => { if (id) setAgencyIds([...agencyIds, id]); }} disabled={!withAddress.length}
-          placeholder={withAddress.length ? "Choose an agency" : "No agency has an email address yet"}
+          placeholder={withAddress.length ? "Choose an agency" : agencies.length ? "No agency has an email address yet" : "No agencies yet"}
           options={withAddress.filter((agency) => !agencyIds.includes(agency.id)).map((agency) => ({ value: agency.id, label: agency.name }))} />
+        {!agencies.length && <p className="mt-2 text-xs text-[#6b6d66]"><Link href="/dashboard/companies" className="font-700 underline underline-offset-2">Add your first agency</Link> with its email address, then choose it here.</p>}
         {unreachable.length > 0 && <p className="mt-2 text-xs text-[#6b6d66]">Not listed, because there is no email address for them: {unreachable.slice(0, 5).map((agency, index) => <span key={agency.id}>{index > 0 && ", "}<Link href={`/dashboard/companies/${agency.id}`} className="underline underline-offset-2">{agency.name}</Link></span>)}{unreachable.length > 5 && ` and ${unreachable.length - 5} more`}.</p>}
       </> : <TextareaField label="Email address" name="extra" className="mt-3" rows={2} value={extra} onChange={setExtra}
         hint={`For several, separate them with commas, spaces or new lines (up to ${MAX_RECIPIENTS}).`} />}
