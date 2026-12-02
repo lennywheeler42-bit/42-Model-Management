@@ -40,7 +40,7 @@ export const searchSources: SearchSource[] = [
     },
   },
   {
-    key: "companies", title: "Companies", permission: "operations.view",
+    key: "companies", title: "Agencies", permission: "operations.view",
     run: async (supabase, q) => {
       const { data, error } = await supabase.from("companies").select("id,name,kind,city,email").or(`name.ilike.%${q}%,email.ilike.%${q}%,city.ilike.%${q}%`).order("name").limit(10);
       if (error) throw error;

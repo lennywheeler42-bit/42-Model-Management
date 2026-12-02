@@ -5,10 +5,10 @@ import {
   DEFAULT_TEMPLATE, MAX_RECIPIENTS, composeHtml, composeSubject, composeText, isEmail, mailtoHref, noReplyNote, parseAddresses, plainBody,
   subjectFor, subjectToTemplate, type MessageParts,
 } from "../../src/features/packages/email.ts";
-import { companyPeople } from "../../src/features/packages/queries.ts";
+import { agencyAddresses } from "../../src/features/packages/queries.ts";
 
 const parts: MessageParts = {
-  firstName: "Casey", body: "Two options for the shoot.\n\nBoth are free that week.", link: "https://example.test/p/abc123",
+  name: "Acme Models", body: "Two options for the shoot.\n\nBoth are free that week.", link: "https://example.test/p/abc123",
   expires: "December 17, 2026", sender: "Lenny", noReplyContact: "lenny@example.test",
 };
 const BRACES = /[{}]/;
@@ -41,7 +41,7 @@ test("an older template with markers is shown as plain words", () => {
 
 test("the email is put together around what staff wrote", () => {
   assert.equal(composeText(parts), [
-    "Hi Casey,",
+    "Hi Acme Models,",
     "Two options for the shoot.\n\nBoth are free that week.",
     "View the package: https://example.test/p/abc123",
     "This link is private and stays open until December 17, 2026.",
@@ -51,7 +51,7 @@ test("the email is put together around what staff wrote", () => {
 });
 
 test("without a name the greeting is general; without a sender the agency signs", () => {
-  const text = composeText({ ...parts, firstName: null, sender: "42 Model Management" });
+  const text = composeText({ ...parts, name: null, sender: "42 Model Management" });
   assert.ok(text.startsWith("Hello,\n\n"));
   assert.ok(text.includes("\n\n42 Model Management\n\nPlease do not reply"));
   assert.ok(!text.includes("42 Model Management\n42 Model Management"));
@@ -74,7 +74,7 @@ test("a subject is one line, whatever is typed into it", () => {
 });
 
 test("the HTML version escapes what staff typed and links only to the package and the contact address", () => {
-  const html = composeHtml({ ...parts, firstName: "<script>alert(1)</script>", body: "See <b>bold</b>", link: "https://example.test/p/a\"b", sender: "A & B" });
+  const html = composeHtml({ ...parts, name: "<script>alert(1)</script>", body: "See <b>bold</b>", link: "https://example.test/p/a\"b", sender: "A & B" });
   assert.ok(!html.includes("<script>"));
   assert.ok(html.includes("&lt;script&gt;"));
   assert.ok(html.includes("&lt;b&gt;bold&lt;/b&gt;"));
@@ -101,14 +101,14 @@ test("the email-app link carries the address, subject and message", () => {
   assert.equal(href, "mailto:casey%40acme.test?subject=Spring%20%26%20summer&body=Line%20one%0ALine%20two");
 });
 
-test("people at a company: contacts with an address, then the company's own", () => {
-  const company = { id: "c1", name: "Acme Studio", email: "hello@acme.test" };
-  const people = companyPeople(company, [
-    { id: "p1", name: "Casey", email: "casey@acme.test", title: "Producer" },
-    { id: "p2", name: "No Address", email: null },
-  ]);
-  assert.deepEqual(people.map((person) => [person.key, person.email, person.contact_id]), [["p1", "casey@acme.test", "p1"], ["company:c1", "hello@acme.test", null]]);
-  // The company's address is not listed twice when a contact already uses it.
-  assert.equal(companyPeople(company, [{ id: "p1", name: "Casey", email: "HELLO@acme.test" }]).length, 1);
-  assert.deepEqual(companyPeople(null, []), []);
+test("a package goes to the agency's own address, or to someone there if it has none", () => {
+  const contacts = [
+    { company_id: "b", email: "assistant@b.test", is_primary: false },
+    { company_id: "b", email: "lead@b.test", is_primary: true },
+    { company_id: "c", email: null },
+  ];
+  const agencies = agencyAddresses([
+    { id: "a", name: "A", email: " hello@a.test " }, { id: "b", name: "B", email: null }, { id: "c", name: "C", email: "" }, { id: "d", name: "D", email: "not an address" },
+  ], contacts);
+  assert.deepEqual(agencies.map((agency) => [agency.id, agency.email]), [["a", "hello@a.test"], ["b", "lead@b.test"], ["c", null], ["d", null]]);
 });

@@ -56,7 +56,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
         { key: "title", header: "Booking", cell: (row) => <Link href={`/dashboard/bookings/${row.id}`} className="block"><span className="font-700 hover:text-[#a4502f]">{row.title}</span><span className="block text-[11px] text-[#6b6d66]">{row.reference} · {LABELS.booking[row.booking_type as keyof typeof LABELS.booking] ?? row.booking_type}</span></Link> },
         { key: "when", header: "When", className: "text-xs", cell: (row) => bookingWhen(row) },
         { key: "talent", header: "Talent", cell: (row) => <span className="text-xs text-[#5f615b]">{row.talent.map((item) => item.display_name).join(", ") || "—"}</span> },
-        { key: "client", header: "Client", cell: (row) => row.company ? <Link href={`/dashboard/companies/${row.company.id}`} className="text-xs hover:text-[#a4502f]">{row.company.name}</Link> : <span className="text-xs text-[#717369]">—</span> },
+        { key: "agency", header: "Agency", cell: (row) => row.company ? <Link href={`/dashboard/companies/${row.company.id}`} className="text-xs hover:text-[#a4502f]">{row.company.name}</Link> : <span className="text-xs text-[#717369]">—</span> },
         { key: "status", header: "Status", cell: (row) => <BookingStatus status={row.status} /> },
       ]} />
     {result.pageCount > 1 && <nav aria-label="Pagination" className="flex items-center justify-between text-xs text-[#6b6d66]">

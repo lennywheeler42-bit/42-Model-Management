@@ -3,7 +3,7 @@
 // (tests/unit/package-email.test.mts).
 //
 // Staff write a subject and a message in plain words. Everything that differs per
-// person is added for them: the greeting with the person's first name, their private
+// person is added for them: the greeting with the agency's name, their private
 // link, the date it ends, the sender's name and, when the site sends the email itself,
 // a note that the address is not read and where to write instead.
 
@@ -55,8 +55,8 @@ export function composeSubject(subject: string) {
 }
 
 export type MessageParts = {
-  // The person's first name, if known.
-  firstName: string | null;
+  // The agency's name; none for an address typed by hand.
+  name: string | null;
   // What staff wrote.
   body: string;
   // The person's private link and the day it stops working, written out.
@@ -69,7 +69,7 @@ export type MessageParts = {
   noReplyContact: string | null;
 };
 
-const greeting = (firstName: string | null) => (firstName ? `Hi ${firstName},` : "Hello,");
+const greeting = (name: string | null) => (name ? `Hi ${name},` : "Hello,");
 const expiryLine = (expires: string) => `This link is private and stays open until ${expires}.`;
 const signOff = (sender: string) => (sender && sender !== "42 Model Management" ? [sender, "42 Model Management"] : ["42 Model Management"]);
 export const noReplyNote = (contact: string) =>
@@ -77,7 +77,7 @@ export const noReplyNote = (contact: string) =>
 
 export function composeText(parts: MessageParts) {
   return [
-    greeting(parts.firstName),
+    greeting(parts.name),
     plainBody(parts.body),
     `View the package: ${parts.link}`,
     expiryLine(parts.expires),
@@ -96,7 +96,7 @@ export function composeHtml(parts: MessageParts) {
   const contact = parts.noReplyContact ? escapeHtml(parts.noReplyContact) : null;
   return [
     '<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#181817;max-width:560px">',
-    paragraph(greeting(parts.firstName)),
+    paragraph(greeting(parts.name)),
     ...plainBody(parts.body).split(/\n{2,}/).filter(Boolean).map((text) => paragraph(text)),
     `<p style="margin:24px 0 8px"><a href="${href}" style="display:inline-block;background:#181817;color:#ffffff;text-decoration:none;padding:12px 22px;font-size:13px;letter-spacing:.08em;text-transform:uppercase">View the package</a></p>`,
     `<p style="margin:0 0 16px;font-size:12px;color:#6b6d66">${href}<br>${escapeHtml(expiryLine(parts.expires))}</p>`,

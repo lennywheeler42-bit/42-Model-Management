@@ -11,8 +11,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const parsed = companySchema.partial().safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: firstIssue(parsed.error) }, { status: 400 });
   const { data, error } = await auth.context.supabase.from("companies").update(definedOnly(parsed.data)).eq("id", id).select("id").maybeSingle();
-  if (error) return databaseError(error, "save the company");
-  if (!data) return NextResponse.json({ error: "Company not found" }, { status: 404 });
+  if (error) return databaseError(error, "save the agency");
+  if (!data) return NextResponse.json({ error: "Agency not found" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
 
@@ -23,8 +23,8 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if ("response" in auth) return auth.response;
   const { supabase } = auth.context;
   const { data, error } = await supabase.from("companies").delete().eq("id", id).select("id,name").maybeSingle();
-  if (error) return databaseError(error, "delete the company");
-  if (!data) return NextResponse.json({ error: "Company not found" }, { status: 404 });
+  if (error) return databaseError(error, "delete the agency");
+  if (!data) return NextResponse.json({ error: "Agency not found" }, { status: 404 });
   await writeAudit(supabase, { action: "company.deleted", entityType: "company", entityId: id });
   return NextResponse.json({ ok: true });
 }

@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { optionalDate, optionalNumber, optionalText } from "@/lib/validation";
 
-// Validation for companies, contacts, bookings, money and tasks (API routes).
-export const COMPANY_KINDS = ["client", "brand", "agency", "photographer", "production", "casting", "other"] as const;
+// Validation for agencies (the companies table), contacts, bookings, money and tasks (API routes).
+export const COMPANY_KINDS = ["agency", "client", "brand", "photographer", "production", "casting", "other"] as const;
 export const BOOKING_TYPES = ["shoot", "show", "fitting", "casting", "campaign", "event", "travel", "other"] as const;
 export const BOOKING_STATUSES = ["option", "confirmed", "cancelled", "completed"] as const;
 export const INVOICE_STATUSES = ["not_invoiced", "invoiced", "paid", "written_off"] as const;
@@ -21,8 +21,8 @@ const website = z.string().trim().max(300).refine((value) => value === "" || /^h
 const uuidOrNull = z.string().trim().refine((value) => value === "" || /^[0-9a-f-]{36}$/i.test(value), "Invalid selection").transform((value) => value || null).nullable().optional();
 
 export const companySchema = z.object({
-  name: z.string().trim().min(1, "Add a company name").max(160),
-  kind: z.enum(COMPANY_KINDS).default("client"),
+  name: z.string().trim().min(1, "Add the agency name").max(160),
+  kind: z.enum(COMPANY_KINDS).default("agency"),
   website, email, billing_email: email,
   phone: optionalText(60), address_1: optionalText(200), city: optionalText(100), state: optionalText(100), postal_code: optionalText(30), country: optionalText(100),
   notes: optionalText(4000),

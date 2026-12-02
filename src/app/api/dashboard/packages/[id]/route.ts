@@ -4,12 +4,9 @@ import { databaseError } from "@/lib/api";
 import { requireApi } from "@/lib/agency-auth";
 import { firstIssue, optionalText } from "@/lib/validation";
 
-const uuidOrNull = z.string().trim().refine((value) => value === "" || /^[0-9a-f-]{36}$/i.test(value)).transform((value) => value || null).nullable().optional();
 const schema = z.object({
   title: z.string().trim().min(1, "Give the package a title").max(160),
   message: optionalText(4000),
-  company_id: uuidOrNull,
-  contact_id: uuidOrNull,
   show_measurements: z.boolean().default(true),
   items: z.array(z.object({ talent_id: z.string().uuid(), note: optionalText(600) })).max(100),
 });

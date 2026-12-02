@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DEFAULT_TEMPLATE, type EmailTemplate } from "./email.ts";
+import { DEFAULT_TEMPLATE, isEmail, type EmailTemplate } from "./email.ts";
 
 // Reads for the package screens, always as the signed-in user (RLS applies).
 
@@ -34,12 +34,25 @@ export async function packageOptions(supabase: SupabaseClient) {
   return ((data ?? []) as unknown as { id: string; title: string; package_items: { count: number }[] }[]).map((row) => ({ id: row.id, title: row.title, talent: row.package_items[0]?.count ?? 0 })) as PackageOption[];
 }
 
-export type Person = { key: string; contact_id: string | null; name: string; email: string; detail?: string };
+// An agency a package can be sent to. `email` is null when there is no address for it.
+export type Agency = { id: string; name: string; email: string | null };
 
-// People at a company who can be emailed: its contacts with an address, then the
-// company's own address.
-export function companyPeople(company: { id: string; name: string; email: string | null } | null, contacts: { id: string; name: string; email: string | null; title?: string | null; is_primary?: boolean }[]): Person[] {
-  const people: Person[] = contacts.filter((contact) => contact.email).map((contact) => ({ key: contact.id, contact_id: contact.id, name: contact.name, email: contact.email as string, detail: contact.title ?? undefined }));
-  if (company?.email && !people.some((person) => person.email.toLowerCase() === company.email!.toLowerCase())) people.push({ key: `company:${company.id}`, contact_id: null, name: company.name, email: company.email, detail: "Company address" });
-  return people;
+// The address a package goes to: the agency's own, or that of someone there if the
+// agency has none (the primary contact first).
+export function agencyAddresses(companies: Agency[], contacts: { company_id: string; email: string | null; is_primary?: boolean }[]): Agency[] {
+  return companies.map(({ id, name, email }) => {
+    const people = contacts.filter((contact) => contact.company_id === id).sort((a, b) => Number(b.is_primary ?? false) - Number(a.is_primary ?? false));
+    return { id, name, email: [email, ...people.map((contact) => contact.email)].map((value) => value?.trim() ?? "").find(isEmail) ?? null };
+  });
+}
+
+// Active agencies by name. `include` keeps the agency the page was opened for, active or not.
+export async function packageAgencies(supabase: SupabaseClient, include?: string | null) {
+  const companies = supabase.from("companies").select("id,name,email").order("name").limit(1000);
+  const [agencies, contacts] = await Promise.all([
+    include ? companies.or(`is_active.eq.true,id.eq.${include}`) : companies.eq("is_active", true),
+    supabase.from("company_contacts").select("company_id,email,is_primary").not("email", "is", null).order("name").limit(3000),
+  ]);
+  if (agencies.error) throw agencies.error;
+  return agencyAddresses((agencies.data ?? []) as Agency[], (contacts.data ?? []) as { company_id: string; email: string | null; is_primary: boolean }[]);
 }

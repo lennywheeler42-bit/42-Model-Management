@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { Mail, Pencil, Plus, Star, Trash2 } from "lucide-react";
-import { Button, buttonClass } from "@/components/ui/Button";
+import { Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { CheckboxField, SelectField, TextareaField, TextField } from "@/components/ui/Field";
 import { Card } from "@/components/ui/PageHeader";
@@ -24,22 +23,22 @@ export function CompanyDialog({ company, trigger }: { company?: Company; trigger
     event.preventDefault();
     const body = { ...readForm(event.currentTarget), is_active: company ? Boolean(readForm(event.currentTarget).is_active) : true };
     if (company?.id) {
-      if (await run(`/api/dashboard/companies/${company.id}`, { method: "PATCH", body, success: "Company saved" })) setOpen(false);
+      if (await run(`/api/dashboard/companies/${company.id}`, { method: "PATCH", body, success: "Agency saved" })) setOpen(false);
     } else {
-      const created = await run<{ id: string }>("/api/dashboard/companies", { body, success: "Company created", refresh: false });
+      const created = await run<{ id: string }>("/api/dashboard/companies", { body, success: "Agency created", refresh: false });
       if (created?.id) router.push(`/dashboard/companies/${created.id}`);
     }
   }
 
   const value = (key: string) => (typeof company?.[key] === "string" ? company[key] as string : "");
   return <>
-    {trigger === "new" ? <Button icon={<Plus size={14} />} onClick={() => setOpen(true)}>New company</Button> : <Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => setOpen(true)}>Edit</Button>}
-    <Dialog open={open} onClose={() => setOpen(false)} title={company ? `Edit ${company.name}` : "New company"} wide>
+    {trigger === "new" ? <Button icon={<Plus size={14} />} onClick={() => setOpen(true)}>New agency</Button> : <Button size="sm" variant="secondary" icon={<Pencil size={13} />} onClick={() => setOpen(true)}>Edit</Button>}
+    <Dialog open={open} onClose={() => setOpen(false)} title={company ? `Edit ${company.name}` : "New agency"} wide>
       {open && <form onSubmit={submit} className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <TextField label="Name" name="name" required defaultValue={value("name")} />
-          <SelectField label="Type" name="kind" defaultValue={value("kind") || "client"} options={kinds} />
-          <TextField label="Email" name="email" type="email" defaultValue={value("email")} />
+          <TextField label="Agency name" name="name" required defaultValue={value("name")} />
+          <SelectField label="Type" name="kind" defaultValue={value("kind") || "agency"} options={kinds} />
+          <TextField label="Email" name="email" type="email" defaultValue={value("email")} hint="Packages for this agency are sent here." />
           <TextField label="Billing email" name="billing_email" type="email" defaultValue={value("billing_email")} />
           <TextField label="Phone" name="phone" defaultValue={value("phone")} />
           <TextField label="Website" name="website" defaultValue={value("website")} placeholder="https://" />
@@ -49,7 +48,7 @@ export function CompanyDialog({ company, trigger }: { company?: Company; trigger
           <TextField label="Postal code" name="postal_code" defaultValue={value("postal_code")} />
           <TextField label="Country" name="country" defaultValue={value("country")} />
           <TextareaField label="Notes" name="notes" rows={3} className="sm:col-span-2" defaultValue={value("notes")} />
-          {company && <CheckboxField label="Active" name="is_active" defaultChecked={company.is_active !== false} hint="Inactive companies are hidden from pickers." />}
+          {company && <CheckboxField label="Active" name="is_active" defaultChecked={company.is_active !== false} hint="Inactive agencies are hidden from pickers." />}
         </div>
         <div className="flex justify-end gap-2 border-t border-[#efefeb] pt-4"><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</Button></div>
       </form>}
@@ -61,12 +60,12 @@ export function DeleteCompanyButton({ id, name }: { id: string; name: string }) 
   const router = useRouter();
   const { run, pending } = useMutation();
   return <Button size="sm" variant="danger" icon={<Trash2 size={13} />} disabled={pending}
-    onClick={async () => { if (window.confirm(`Delete ${name}? Its contacts are deleted; bookings are kept without a company.`) && await run(`/api/dashboard/companies/${id}`, { method: "DELETE", success: "Company deleted", refresh: false })) router.push("/dashboard/companies"); }}>Delete</Button>;
+    onClick={async () => { if (window.confirm(`Delete ${name}? Its contacts are deleted; bookings are kept without an agency.`) && await run(`/api/dashboard/companies/${id}`, { method: "DELETE", success: "Agency deleted", refresh: false })) router.push("/dashboard/companies"); }}>Delete</Button>;
 }
 
 type Contact = { id: string; name: string; title: string | null; email: string | null; phone: string | null; notes: string | null; is_primary: boolean };
 
-export function ContactsPanel({ companyId, contacts, canManage, canEmailPackages = false }: { companyId: string; contacts: Contact[]; canManage: boolean; canEmailPackages?: boolean }) {
+export function ContactsPanel({ companyId, contacts, canManage }: { companyId: string; contacts: Contact[]; canManage: boolean }) {
   const { run, pending } = useMutation();
   const [editing, setEditing] = useState<Contact | "new" | null>(null);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -85,7 +84,6 @@ export function ContactsPanel({ companyId, contacts, canManage, canEmailPackages
         <p className="text-xs text-[#6b6d66]">{[contact.title, contact.email, contact.phone].filter(Boolean).join(" · ")}</p>
       </div>
       {contact.email && <a href={`mailto:${contact.email}`} className="text-xs text-[#5f615b] hover:underline">Email</a>}
-      {contact.email && canEmailPackages && <Link href={`/dashboard/packages/send?contact=${contact.id}`} className={buttonClass("secondary", "sm")}><Mail size={13} aria-hidden />Email package</Link>}
       {canManage && <>
         <Button size="sm" variant="ghost" onClick={() => setEditing(contact)}>Edit</Button>
         <Button size="sm" variant="ghost" icon={<Trash2 size={13} />} disabled={pending} onClick={() => window.confirm(`Remove ${contact.name}?`) && run(`/api/dashboard/contacts/${contact.id}`, { method: "DELETE", success: "Contact removed" })}><span className="sr-only">Remove</span></Button>
