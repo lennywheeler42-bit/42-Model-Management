@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, ArrowDown, ArrowUp, Crop, Globe2, GripVertical, Lock, Pencil, Star, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -14,6 +14,7 @@ import { readForm } from "@/lib/read-form";
 import { useMutation } from "@/lib/use-mutation";
 import { PhotoCropDialog } from "./PhotoCropDialog";
 import { IMAGE_MIME_TYPES, IMAGE_TYPES, MAX_IMAGE_BYTES, type MediaPhoto } from "./types";
+import { FinalError, runAll, withRetry } from "./upload";
 import { LIBRARY_BUCKET } from "./urls";
 
 const PAGE_SIZE = 48;
@@ -33,6 +34,7 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
   const [order, setOrder] = useState(photos);
   const [dragging, setDragging] = useState<string | null>(null);
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
+  const [failedUploads, setFailedUploads] = useState<{ item: File; reason: string }[]>([]);
   const [editing, setEditing] = useState<MediaPhoto | null>(null);
   const [cropping, setCropping] = useState<string | null>(null);
   const [dropActive, setDropActive] = useState(false);
@@ -54,23 +56,43 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
     if (valid.length < files.length) toast.error("Only JPG, PNG, or WebP images up to 25 MB can be uploaded; other files were skipped.");
     if (!valid.length) return;
     const client = createClient();
+    setFailedUploads([]);
     setUploading({ done: 0, total: valid.length });
-    let failed = 0;
-    for (const [index, file] of valid.entries()) {
-      const path = `${talentId}/originals/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-80)}`;
-      const stored = await client.storage.from(LIBRARY_BUCKET).upload(path, file, { contentType: file.type });
-      const saved = stored.error ? null : await run(base, {
-        body: { storage_path: path, title: file.name.replace(/\.[^.]+$/, ""), alt_text: "", original_file_name: file.name, mime_type: file.type, file_size: file.size },
-        refresh: false,
+    // Several at once; each keeps the place it was chosen in, whichever finishes first.
+    const failed = await runAll(valid, async (file, index) => {
+      const id = crypto.randomUUID();
+      const path = `${talentId}/originals/${id}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-80)}`;
+      await withRetry(async () => {
+        const { error } = await client.storage.from(LIBRARY_BUCKET).upload(path, file, { contentType: file.type });
+        // An earlier try that only lost its answer left the file there.
+        if (error && !/exists|duplicate/i.test(error.message)) throw new Error("It did not reach the server.");
       });
-      if (!saved) failed += 1;
-      setUploading({ done: index + 1, total: valid.length });
-    }
+      await withRetry(async () => {
+        const response = await fetch(base, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, display_order: order.length + index, storage_path: path, title: file.name.replace(/\.[^.]+$/, ""), alt_text: "", original_file_name: file.name, mime_type: file.type, file_size: file.size }),
+        });
+        if (response.ok) return;
+        const reason = (await response.json().catch(() => null))?.error ?? "It could not be saved.";
+        throw response.status >= 500 ? new Error(reason) : new FinalError(reason);
+      });
+    }, { onSettled: (done) => setUploading({ done, total: valid.length }) });
     setUploading(null);
-    if (failed) toast.error(`${failed} of ${valid.length} uploads failed.`);
-    else toast.success(`${valid.length} image${valid.length === 1 ? "" : "s"} uploaded (private until made public)`);
+    setFailedUploads(failed);
+    const uploaded = valid.length - failed.length;
+    if (uploaded) toast.success(`${uploaded} image${uploaded === 1 ? "" : "s"} uploaded (private until made public)`);
+    if (failed.length) toast.error(`${failed.length} of ${valid.length} uploads failed. You can try them again.`);
     router.refresh();
   }
+
+  // Closing the page stops the uploads: ask first.
+  const busy = Boolean(uploading);
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
 
   async function saveOrder(next: MediaPhoto[]) {
     setOrder(next);
@@ -141,9 +163,18 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
     })()}
 
     {canManage && <div onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDropActive(true); } }} onDragLeave={() => setDropActive(false)}
-      onDrop={(event) => { if (event.dataTransfer.files.length) { event.preventDefault(); setDropActive(false); void upload(Array.from(event.dataTransfer.files)); } }}
+      onDrop={(event) => { if (event.dataTransfer.files.length) { event.preventDefault(); setDropActive(false); if (!uploading) void upload(Array.from(event.dataTransfer.files)); } }}
       className={`rounded-lg border border-dashed px-4 py-5 text-center text-xs transition-colors ${dropActive ? "border-[#a4502f] bg-[#fdf6f3] text-[#a9593d]" : "border-[#dcdcd6] text-[#717369]"}`}>
-      Drop JPG, PNG, or WebP files here (up to 25 MB each)
+      {uploading ? <div role="status">
+        <p className="font-700 text-[#3d3f3a]">{uploading.done} of {uploading.total} uploaded. Keep this page open.</p>
+        <div className="mx-auto mt-3 h-1.5 max-w-sm overflow-hidden rounded-full bg-[#efefeb]"><div className="h-full rounded-full bg-[#4f7a54] transition-[width]" style={{ width: `${(uploading.done / uploading.total) * 100}%` }} /></div>
+      </div> : "Drop JPG, PNG, or WebP files here, as many as you like (up to 25 MB each)"}
+    </div>}
+
+    {failedUploads.length > 0 && !uploading && <div className="rounded-lg border border-[#e6c3b4] bg-[#f8e8df] px-4 py-3 text-xs text-[#8a3f22]" role="alert">
+      <div className="flex flex-wrap items-center justify-between gap-3"><p className="font-700">{failedUploads.length} photo{failedUploads.length === 1 ? " was" : "s were"} not uploaded</p>
+        <Button size="sm" variant="secondary" icon={<Upload size={13} />} onClick={() => void upload(failedUploads.map((item) => item.item))}>Try again</Button></div>
+      <ul className="mt-2 space-y-1">{failedUploads.slice(0, 8).map((item, index) => <li key={index} className="break-words">{item.item.name}: {item.reason}</li>)}{failedUploads.length > 8 && <li>and {failedUploads.length - 8} more</li>}</ul>
     </div>}
 
     {order.length > 12 && <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter photos">{FILTERS.map((item) => {

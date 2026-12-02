@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Draft } from "./drafts.ts";
 import { DEFAULT_TEMPLATE, isEmail, type EmailTemplate } from "./email.ts";
 
 // Reads for the package screens, always as the signed-in user (RLS applies).
@@ -9,6 +10,16 @@ export const PACKAGE_TEMPLATE_KEY = "package";
 export async function packageTemplate(supabase: SupabaseClient): Promise<EmailTemplate> {
   const { data } = await supabase.from("email_templates").select("subject,body").eq("key", PACKAGE_TEMPLATE_KEY).maybeSingle();
   return data ? { subject: data.subject as string, body: data.body as string } : DEFAULT_TEMPLATE;
+}
+
+// What this person was still writing, by key. A form opens without its draft rather
+// than not at all.
+export async function loadDrafts(supabase: SupabaseClient, owner: string, keys: string[]): Promise<Draft[]> {
+  const { data } = await supabase.from("message_drafts").select("key,data,updated_at").eq("user_id", owner).in("key", keys);
+  return keys.map((key) => {
+    const row = data?.find((item) => item.key === key);
+    return { owner, key, data: row?.data ?? null, savedAt: (row?.updated_at as string | undefined) ?? null };
+  });
 }
 
 export type PackageEmailRow = {

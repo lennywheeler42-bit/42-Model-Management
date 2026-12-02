@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { Upload } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
-import { buttonClass } from "@/components/ui/Button";
+import { ButtonLink, buttonClass } from "@/components/ui/Button";
 import { DataTable } from "@/components/ui/DataTable";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ErrorState, UnauthorizedState } from "@/components/ui/States";
@@ -25,7 +26,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
   }
   const fieldClass = "w-full rounded-md border border-[#dcdcd6] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#a4502f]";
   return <div className="space-y-6">
-    <PageHeader eyebrow="Relationships" title="Agencies" description="Agencies, brands and production partners you work with and send packages to." actions={context.permissions.has("operations.manage") ? <CompanyDialog trigger="new" /> : null} />
+    <PageHeader eyebrow="Relationships" title="Agencies" description="Agencies, brands and production partners you work with and send packages to." actions={context.permissions.has("operations.manage") ? <div className="flex flex-wrap gap-2"><ButtonLink href="/dashboard/companies/import" variant="secondary" icon={<Upload size={14} aria-hidden />}>Import CSV</ButtonLink><CompanyDialog trigger="new" /></div> : null} />
     <form role="search" className="grid grid-cols-1 gap-2 sm:grid-cols-[2fr_1fr_auto_auto] sm:items-center">
       <label className="sr-only" htmlFor="companies-q">Search agencies</label>
       <input id="companies-q" name="q" defaultValue={search.q ?? ""} placeholder="Name, email or city" className={fieldClass} />
@@ -35,7 +36,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
       <button className={buttonClass("primary")}>Filter</button>
     </form>
     <DataTable<CompanyRow> rows={rows} rowKey={(row) => row.id} caption="Agencies"
-      empty={{ title: "No agencies found", body: search.q ? "Try a different search." : "Add the first agency." }}
+      empty={{ title: "No agencies found", body: search.q ? "Try a different search." : "Add the first agency, or import a list from a CSV file." }}
       columns={[
         { key: "name", header: "Agency name", cell: (row) => <Link href={`/dashboard/companies/${row.id}`} className="font-700 hover:text-[#a4502f]">{row.name}</Link> },
         { key: "kind", header: "Type", cell: (row) => <span className="text-xs text-[#5f615b]">{LABELS.company[row.kind as keyof typeof LABELS.company] ?? row.kind}</span> },

@@ -13,7 +13,10 @@ import { useMutation } from "@/lib/use-mutation";
 import { linkState } from "./share-state";
 import type { EmailTemplate } from "./email";
 import { PackageEmailForm, PackageEmailLog } from "./PackageEmailForm";
+import { restoreMessage, type Draft } from "./drafts";
+import { DraftNote } from "./DraftNote";
 import type { Agency, PackageEmailRow } from "./queries";
+import { startingDraft, useDraft } from "./use-draft";
 
 type Item = { talent_id: string; note: string };
 export type PackageData = {
@@ -22,15 +25,18 @@ export type PackageData = {
   items: { talent_id: string; note: string | null }[];
 };
 
-export function PackageEditor({ pkg, talent, agencies, emails, template, mailReady, senderName, contactEmail, now }: {
+export function PackageEditor({ pkg, talent, agencies, emails, template, drafts, mailReady, senderName, contactEmail, now }: {
   pkg: PackageData; talent: { id: string; display_name: string }[]; agencies: Agency[];
-  emails: PackageEmailRow[]; template: EmailTemplate; mailReady: boolean; senderName: string; contactEmail: string; now: number;
+  emails: PackageEmailRow[]; template: EmailTemplate; drafts: { message: Draft; email: Draft }; mailReady: boolean; senderName: string; contactEmail: string; now: number;
 }) {
   const router = useRouter();
   const toast = useToast();
   const { run, pending } = useMutation();
   const [title, setTitle] = useState(pkg.title);
-  const [message, setMessage] = useState(pkg.message ?? "");
+  const savedMessage = pkg.message ?? "";
+  const [message, setMessage] = useState(() => restoreMessage(startingDraft(drafts.message), savedMessage));
+  // Kept until "Save package" puts it in the package: the link may already be shared.
+  const messageState = useDraft(drafts.message, message.trim() === savedMessage.trim() ? null : { base: savedMessage, message }, (data) => setMessage(restoreMessage(data, savedMessage)));
   const [measurements, setMeasurements] = useState(pkg.show_measurements);
   const [items, setItems] = useState<Item[]>(pkg.items.map((item) => ({ talent_id: item.talent_id, note: item.note ?? "" })));
   const [filter, setFilter] = useState("");
@@ -69,6 +75,7 @@ export function PackageEditor({ pkg, talent, agencies, emails, template, mailRea
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TextField label="Title" name="title" required className="sm:col-span-2" value={title} onChange={setTitle} />
         <TextareaField label="Message shown with the package" name="message" rows={3} className="sm:col-span-2" value={message} onChange={setMessage} />
+        {messageState !== "none" && <div className="sm:col-span-2"><DraftNote state={messageState} saved="Draft saved, even if you sign out or close the browser. Press Save package to show it with the package." /></div>}
         <CheckboxField label="Show measurements" name="show_measurements" className="sm:col-span-2" checked={measurements} onChange={setMeasurements} hint="Only for talent who allow their measurements to be public." />
       </div>
     </Card>
@@ -93,8 +100,8 @@ export function PackageEditor({ pkg, talent, agencies, emails, template, mailRea
     </Card>
     <div className="flex justify-between gap-2"><Button variant="danger" icon={<Trash2 size={14} />} onClick={remove} disabled={pending}>Delete</Button><Button onClick={save} disabled={pending || !title.trim()}>{pending ? "Saving…" : "Save package"}</Button></div>
 
-    <Card title="Email the package" description="Send it to an agency, or to any email address, with a private link. Change the wording here, or save it for next time.">
-      <PackageEmailForm packages={[{ id: pkg.id, title: title.trim() || pkg.title, talent: items.length }]} agencies={agencies} template={template} mailReady={mailReady} senderName={senderName} contactEmail={contactEmail}
+    <Card title="Email the package" description="Send it to an agency, or to any email address, with a private link. What you write is saved as you type.">
+      <PackageEmailForm packages={[{ id: pkg.id, title: title.trim() || pkg.title, talent: items.length }]} agencies={agencies} draft={drafts.email} template={template} mailReady={mailReady} senderName={senderName} contactEmail={contactEmail}
         before={async () => Boolean(await save())} />
     </Card>
     <Card title="Share a link" description="A private link that expires. Anyone with the link can view the package.">

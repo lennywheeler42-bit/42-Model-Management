@@ -14,7 +14,7 @@ export type BookingRow = {
 };
 
 export async function listCompanies(supabase: SupabaseClient, filters: { q?: string; kind?: string; inactive?: boolean }) {
-  let query = supabase.from("companies").select("id,name,kind,email,phone,city,is_active,website").order("name").limit(300);
+  let query = supabase.from("companies").select("id,name,kind,email,phone,city,is_active,website").order("name").limit(1000);
   const q = clean(filters.q);
   if (q) query = query.or(`name.ilike.%${q}%,email.ilike.%${q}%,city.ilike.%${q}%`);
   if (filters.kind) query = query.eq("kind", filters.kind);

@@ -47,6 +47,7 @@ const phrases: Record<string, string> = {
   "package.created": "created a package",
   "package.shared": "shared a package link",
   "package.revoked": "revoked a package link",
+  "company.imported": "imported agencies from a file",
   "company.deleted": "deleted an agency",
   "compcard.generated": "generated a comp card",
   "talent.exported": "exported the roster",

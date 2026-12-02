@@ -24,10 +24,10 @@ export function TextField({ label, name, hint, required, disabled, className = "
   </label>;
 }
 
-export function TextareaField({ label, name, hint, required, disabled, className = "", defaultValue, rows = 4, value, onChange }: Base & { defaultValue?: string | null; rows?: number; value?: string; onChange?: (value: string) => void }) {
+export function TextareaField({ label, name, hint, required, disabled, className = "", defaultValue, rows = 4, value, onChange, placeholder }: Base & { defaultValue?: string | null; rows?: number; placeholder?: string; value?: string; onChange?: (value: string) => void }) {
   const id = useId();
   return <label className={`${labelClass} ${className}`} htmlFor={id}>{label}{required && <span className="text-[#a4502f]"> *</span>}
-    <textarea id={id} name={name} rows={rows} required={required} disabled={disabled} aria-describedby={hint ? `${id}-hint` : undefined}
+    <textarea id={id} placeholder={placeholder} name={name} rows={rows} required={required} disabled={disabled} aria-describedby={hint ? `${id}-hint` : undefined}
       {...(value !== undefined ? { value, onChange: (event) => onChange?.(event.target.value) } : { defaultValue: defaultValue ?? "" })}
       className={inputClass} />
     <Hint id={`${id}-hint`}>{hint}</Hint>

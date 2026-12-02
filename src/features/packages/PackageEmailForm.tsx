@@ -10,10 +10,13 @@ import { useToast } from "@/components/ui/Toast";
 import { formatDateTime } from "@/lib/format";
 import { useMutation } from "@/lib/use-mutation";
 import { MAX_RECIPIENTS, composeSubject, composeText, expiryLabel, parseAddresses, plainBody, subjectFor, type EmailTemplate } from "./email";
+import { restoreEmail, type Draft, type EmailDraft } from "./drafts";
+import { DraftNote } from "./DraftNote";
 import type { Agency, PackageEmailRow, PackageOption } from "./queries";
+import { startingDraft, useDraft } from "./use-draft";
 
-type Draft = { to: string; name: string | null; href: string };
-type SendResult = { sent: number; failed: string[]; drafts: Draft[]; configured: boolean };
+type Unsent = { to: string; name: string | null; href: string };
+type SendResult = { sent: number; failed: string[]; drafts: Unsent[]; configured: boolean };
 
 const DAYS = [{ value: "7", label: "7 days" }, { value: "14", label: "14 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" }];
 const untilLabel = (days: string) => expiryLabel(new Date(Date.now() + Number(days) * 86400000).toISOString());
@@ -23,9 +26,10 @@ const untilLabel = (days: string) => expiryLabel(new Date(Date.now() + Number(da
 // fixed) and from an agency's page (agency chosen). Staff write a subject and a message
 // in plain words; the greeting, their private link, the date it ends, the sender's name
 // and the no-reply note are added when it is sent. The wording starts from the saved
-// template and can be changed for this email, or saved for the next ones.
-export function PackageEmailForm({ packages, agencies, preselected, template, mailReady, senderName, contactEmail, before }: {
-  packages: PackageOption[]; agencies: Agency[]; preselected?: string; template: EmailTemplate; mailReady: boolean; senderName: string;
+// template and can be changed for this email, or saved for the next ones. Everything
+// typed is kept as a private draft (useDraft), so leaving the page loses nothing.
+export function PackageEmailForm({ packages, agencies, preselected, template, draft, mailReady, senderName, contactEmail, before }: {
+  packages: PackageOption[]; agencies: Agency[]; preselected?: string; template: EmailTemplate; draft: Draft; mailReady: boolean; senderName: string;
   // Where replies should go: the site's own mailbox is not read.
   contactEmail: string;
   // Runs before sending, e.g. to save the package; sending stops if it returns false.
@@ -33,19 +37,31 @@ export function PackageEmailForm({ packages, agencies, preselected, template, ma
 }) {
   const toast = useToast();
   const { run, pending } = useMutation();
-  const [packageId, setPackageId] = useState(packages.length === 1 ? packages[0].id : "");
   const withAddress = agencies.filter((agency) => agency.email);
-  const [mode, setMode] = useState<"agency" | "custom">(withAddress.length ? "agency" : "custom");
-  const [agencyIds, setAgencyIds] = useState<string[]>(withAddress.some((agency) => agency.id === preselected) ? [preselected!] : []);
-  const [extra, setExtra] = useState("");
+  const start: EmailDraft = {
+    package_id: packages.length === 1 ? packages[0].id : "", subject: null, body: null, mode: withAddress.length ? "agency" : "custom",
+    agency_ids: withAddress.some((agency) => agency.id === preselected) ? [preselected!] : [], extra: "", days: "30",
+  };
+  const restored = (data: unknown) => restoreEmail(data, start, { packages: packages.map((item) => item.id), agencies: withAddress.map((agency) => agency.id) });
+  const [initial] = useState(() => restored(startingDraft(draft)));
+  const [packageId, setPackageId] = useState(initial.package_id);
+  const [mode, setMode] = useState(initial.mode);
+  const [agencyIds, setAgencyIds] = useState(initial.agency_ids);
+  const [extra, setExtra] = useState(initial.extra);
   // What staff typed; until they type, the subject and message follow the template
   // (and the subject follows the package chosen).
-  const [typedSubject, setTypedSubject] = useState<string | null>(null);
-  const [typedBody, setTypedBody] = useState<string | null>(null);
-  const [days, setDays] = useState("30");
+  const [typedSubject, setTypedSubject] = useState(initial.subject);
+  const [typedBody, setTypedBody] = useState(initial.body);
+  const [days, setDays] = useState<string>(initial.days);
   // The preview's end date, worked out when the preview is opened or the days change.
   const [previewUntil, setPreviewUntil] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [drafts, setDrafts] = useState<Unsent[]>([]);
+
+  const current = { package_id: packageId, subject: typedSubject, body: typedBody, mode, agency_ids: agencyIds, extra, days };
+  const draftState = useDraft(draft, JSON.stringify(current) === JSON.stringify(start) ? null : current, (data) => {
+    const back = restored(data);
+    setPackageId(back.package_id); setTypedSubject(back.subject); setTypedBody(back.body); setMode(back.mode); setAgencyIds(back.agency_ids); setExtra(back.extra); setDays(back.days);
+  });
 
   const chosen = agencyIds.flatMap((id) => withAddress.find((agency) => agency.id === id) ?? []);
   const unreachable = agencies.filter((agency) => !agency.email);
@@ -78,7 +94,7 @@ export function PackageEmailForm({ packages, agencies, preselected, template, ma
   }
 
   async function saveTemplate() {
-    const saved = await run("/api/dashboard/packages/email-template", { method: "PUT", body: { subject, body, package_title: pkg?.title ?? "" }, success: "Saved as the wording for new emails" });
+    const saved = await run("/api/dashboard/packages/email-template", { method: "PUT", body: { subject, body, package_title: pkg?.title ?? "" }, success: "Saved as the standard wording for new emails" });
     // The saved wording is now the template: stop treating it as typed over.
     if (saved) { setTypedSubject(null); setTypedBody(null); }
   }
@@ -105,8 +121,8 @@ export function PackageEmailForm({ packages, agencies, preselected, template, ma
           options={withAddress.filter((agency) => !agencyIds.includes(agency.id)).map((agency) => ({ value: agency.id, label: agency.name }))} />
         {!agencies.length && <p className="mt-2 text-xs text-[#6b6d66]"><Link href="/dashboard/companies" className="font-700 underline underline-offset-2">Add your first agency</Link> with its email address, then choose it here.</p>}
         {unreachable.length > 0 && <p className="mt-2 text-xs text-[#6b6d66]">Not listed, because there is no email address for them: {unreachable.slice(0, 5).map((agency, index) => <span key={agency.id}>{index > 0 && ", "}<Link href={`/dashboard/companies/${agency.id}`} className="underline underline-offset-2">{agency.name}</Link></span>)}{unreachable.length > 5 && ` and ${unreachable.length - 5} more`}.</p>}
-      </> : <TextareaField label="Email address" name="extra" className="mt-3" rows={2} value={extra} onChange={setExtra}
-        hint={`For several, separate them with commas, spaces or new lines (up to ${MAX_RECIPIENTS}).`} />}
+      </> : <TextareaField label="Type the email address" name="extra" className="mt-3" rows={2} value={extra} onChange={setExtra} placeholder="name@example.com"
+        hint={`Any address you like. For several, separate them with commas, spaces or new lines (up to ${MAX_RECIPIENTS}).`} />}
       <p className={`mt-2 text-xs ${invalid.length ? "text-[#b3261e]" : "text-[#6b6d66]"}`} role="status">{invalid.length
         ? `Check ${invalid.length === 1 ? "this address" : "these addresses"}: ${invalid.join(", ")}`
         : count > 1 ? `${count} emails, each with its own private link. Nobody sees the other addresses.` : count ? "One email with its own private link." : ""}</p>
@@ -117,9 +133,10 @@ export function PackageEmailForm({ packages, agencies, preselected, template, ma
       hint="Write it as you would to one person. The greeting, their private link, the date it ends and your name are added for you. Press Preview to see the whole email." />
     <div className="flex flex-wrap items-center gap-2">
       <Button size="sm" variant="ghost" onClick={() => setPreviewUntil((current) => (current ? null : untilLabel(days)))}>{previewUntil ? "Hide preview" : "Preview"}</Button>
-      <Button size="sm" variant="ghost" icon={<Save size={13} aria-hidden />} disabled={pending || !changed || !subject.trim() || !body.trim()} onClick={saveTemplate}>Save for next time</Button>
-      <Button size="sm" variant="ghost" icon={<RotateCcw size={13} aria-hidden />} disabled={!changed} onClick={() => { setTypedSubject(null); setTypedBody(null); }}>Back to saved wording</Button>
+      <Button size="sm" variant="ghost" icon={<Save size={13} aria-hidden />} disabled={pending || !changed || !subject.trim() || !body.trim()} onClick={saveTemplate}>Save as standard wording</Button>
+      <Button size="sm" variant="ghost" icon={<RotateCcw size={13} aria-hidden />} disabled={!changed} onClick={() => { setTypedSubject(null); setTypedBody(null); }}>Back to standard wording</Button>
     </div>
+    <DraftNote state={draftState} />
     {previewUntil && <div className="rounded-md border border-[#e7e7e3] bg-[#fafaf8] p-3" aria-label="Email preview">
       <p className="text-[10px] font-800 uppercase tracking-[.14em] text-[#6f716b]">What {greetingName ?? "they"} {greetingName ? "receives" : "receive"}</p>
       <p className="mt-2 text-xs font-700">{composeSubject(subject) || "(no subject)"}</p>

@@ -3,15 +3,18 @@ import { databaseError, writeAudit } from "@/lib/api";
 import { requireApi } from "@/lib/agency-auth";
 import { log } from "@/lib/log";
 import { publicCopyChanges, type PublishablePhoto } from "@/features/media/publish";
+import { runAll } from "@/features/media/upload";
 import { refreshPublicSite } from "@/features/public/cache";
 
 // "Show all on website": makes every approved, non-archived private photo of a
 // talent public (photos uploaded by the talent still need approval first). If no
 // photo is primary yet, the first one in the staff order becomes the cover.
 // Publishing the talent itself stays a separate step. A large book takes several
-// calls: each stops in time and reports how many are left.
+// calls: each stops in time and reports how many are left. Three are made at a time;
+// originals can be very large, so not more.
 export const maxDuration = 60;
 const TIME_BUDGET_MS = 45_000;
+const AT_ONCE = 3;
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -30,20 +33,20 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   let published = 0;
   let failed = 0;
   const waiting = photos.filter((item) => !item.public && (item.review_status ?? "approved") === "approved");
-  for (const photo of waiting) {
-    if (Date.now() - started > TIME_BUDGET_MS) break;
+  await runAll(waiting, async (photo) => {
+    if (Date.now() - started > TIME_BUDGET_MS) return;
     const result = await publicCopyChanges(supabase, id, photo, true);
     // Only if nobody published this photo meanwhile; otherwise this copy is not needed.
     const row = supabase.from("talent_photos").update({ ...result.changes, updated_at: new Date().toISOString() }).eq("id", photo.id);
     const saved = result.error ? { error: result.error, data: null } : await (photo.public_storage_path ? row.eq("public_storage_path", photo.public_storage_path) : row.is("public_storage_path", null)).select("id");
-    if (saved.error) { failed += 1; log.warn("media", "bulk publish failed", { talent: id, photo: photo.id, error: saved.error.message ?? "" }); continue; }
+    if (saved.error) { failed += 1; log.warn("media", "bulk publish failed", { talent: id, photo: photo.id, error: saved.error.message ?? "" }); return; }
     if (!saved.data?.length) {
       if (result.ownCopy) await supabase.storage.from("talent-public").remove([result.ownCopy]);
       failed += 1;
-      continue;
+      return;
     }
     published += 1;
-  }
+  }, { atOnce: AT_ONCE });
 
   if (published && !photos.some((photo) => photo.featured)) {
     const cover = photos.find((photo) => (photo.review_status ?? "approved") === "approved");

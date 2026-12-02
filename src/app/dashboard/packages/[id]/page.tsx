@@ -9,7 +9,8 @@ import { talentOptions } from "@/features/operations/queries";
 import { mailerConfigured } from "@/lib/mailer";
 import { getSiteSettings } from "@/features/cms/queries";
 import { PackageEditor, type PackageData } from "@/features/packages/PackageEditor";
-import { packageAgencies, packageEmails, packageTemplate } from "@/features/packages/queries";
+import { emailKey, messageKey } from "@/features/packages/drafts";
+import { loadDrafts, packageAgencies, packageEmails, packageTemplate } from "@/features/packages/queries";
 
 export const metadata = { title: "Package" };
 
@@ -19,7 +20,7 @@ export default async function PackagePage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase } = context;
-  const [pkg, items, talent, agencies, emails, template, settings] = await Promise.all([
+  const [pkg, items, talent, agencies, emails, template, settings, [messageDraft, emailDraft]] = await Promise.all([
     supabase.from("packages").select("id,title,message,show_measurements,shared_at,expires_at,revoked_at,view_count,last_viewed_at,share_token_hash").eq("id", id).maybeSingle(),
     supabase.from("package_items").select("talent_id,note").eq("package_id", id).order("sort_order"),
     talentOptions(supabase),
@@ -28,6 +29,7 @@ export default async function PackagePage({ params }: { params: Promise<{ id: st
     packageEmails(supabase, id).catch(() => []),
     packageTemplate(supabase),
     getSiteSettings(),
+    loadDrafts(supabase, context.user.id, [messageKey(id), emailKey(id)]),
   ]);
   if (pkg.error || items.error) {
     log.error("packages", "load failed", pkg.error ?? items.error);
@@ -40,7 +42,7 @@ export default async function PackagePage({ params }: { params: Promise<{ id: st
   return <div className="space-y-6">
     <Link href="/dashboard/packages" className="inline-flex items-center gap-2 text-xs text-[#6b6d66] hover:text-[#20211f]"><ArrowLeft size={14} aria-hidden />All packages</Link>
     <PageHeader eyebrow="Package" title={data.title} />
-    <PackageEditor pkg={data} talent={talent} agencies={agencies} emails={emails} template={template}
+    <PackageEditor pkg={data} talent={talent} agencies={agencies} emails={emails} template={template} drafts={{ message: messageDraft, email: emailDraft }}
       mailReady={mailerConfigured()} senderName={context.membership.full_name || "42 Model Management"} contactEmail={settings.contact_email} now={new Date().getTime()} />
   </div>;
 }
