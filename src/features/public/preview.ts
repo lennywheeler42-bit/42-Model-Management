@@ -5,6 +5,7 @@ import { buildBoardTree, BOARD_COLUMNS, type BoardRow } from "@/features/boards/
 import { TALENT_COLUMNS, type TalentCore } from "@/features/talent/types";
 import { publicImageUrl, statsFor } from "./queries";
 import { PLACEHOLDER_IMAGE, type PublicProfile } from "./types";
+import { categoryOf } from "@/features/media/portfolio";
 
 type InternalMeasurements = {
   height_cm: number | null; bust_chest_cm: number | null; waist_cm: number | null; hips_cm: number | null; shoe_size_us: string | null;
@@ -26,7 +27,7 @@ export async function buildPreviewProfile(supabase: SupabaseClient, permissions:
   if (!talent) return null;
 
   const [photos, measurement, assignments, boards, portfolios, books, videos, skills, privateDetails] = await Promise.all([
-    supabase.from("talent_photos").select("id,public_storage_path,alt_text,display_order").eq("talent_id", id).eq("public", true).not("public_storage_path", "is", null).is("archived_at", null).order("featured", { ascending: false }).order("display_order"),
+    supabase.from("talent_photos").select("id,public_storage_path,alt_text,display_order,image_type").eq("talent_id", id).eq("public", true).not("public_storage_path", "is", null).is("archived_at", null).order("featured", { ascending: false }).order("display_order"),
     talent.show_measurements
       ? supabase.from("talent_measurements").select("height_cm,bust_chest_cm,waist_cm,hips_cm,shoe_size_us,suit_size,inseam_cm,eye_color,hair_color").eq("talent_id", id).order("is_official", { ascending: false }).order("measured_on", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle()
       : Promise.resolve({ data: null }),
@@ -39,10 +40,10 @@ export async function buildPreviewProfile(supabase: SupabaseClient, permissions:
     talent.show_age && permissions.has("talent.private.view") ? supabase.from("talent_private_details").select("date_of_birth").eq("talent_id", id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
 
-  const publicPhotos = (photos.data ?? []) as { id: string; public_storage_path: string; alt_text: string | null }[];
+  const publicPhotos = (photos.data ?? []) as { id: string; public_storage_path: string; alt_text: string | null; image_type: string | null }[];
   const byId = new Map(publicPhotos.map((photo) => [photo.id, photo]));
   const alt = (value: string | null) => value || `${talent.display_name} — 42 Model Management`;
-  const image = (photo: { public_storage_path: string; alt_text: string | null }) => ({ src: publicImageUrl(supabase, photo.public_storage_path), alt: alt(photo.alt_text) });
+  const image = (photo: { public_storage_path: string; alt_text: string | null; image_type: string | null }) => ({ src: publicImageUrl(supabase, photo.public_storage_path), alt: alt(photo.alt_text), category: categoryOf(photo.image_type) });
   const collection = (items: { photo_id: string; display_order: number }[]) => [...items].sort((a, b) => a.display_order - b.display_order).map((item) => byId.get(item.photo_id)).filter((photo): photo is NonNullable<typeof photo> => Boolean(photo)).map(image);
 
   const tree = buildBoardTree((boards.data ?? []) as BoardRow[]);
@@ -63,7 +64,8 @@ export async function buildPreviewProfile(supabase: SupabaseClient, permissions:
     imageAlt: alt(cover?.alt_text ?? null),
     boards: tree.flat.filter((board) => assigned.has(board.id) && board.isPublic).map((board) => ({ name: board.name, path: board.path })),
     stats: measurement.data ? statsFor(toPublicMeasurements(measurement.data as InternalMeasurements), talent.gender) : [],
-    gallery: publicPhotos.map(image),
+    // Same split as the live site: digitals have their own section.
+    gallery: publicPhotos.filter((photo) => categoryOf(photo.image_type) !== "digital").map(image),
     portfolios: [
       ...((portfolios.data ?? []) as { id: string; name: string; portfolio_images: { photo_id: string; display_order: number }[] }[]).map((row) => ({ id: row.id, name: row.name, kind: "portfolio" as const, images: collection(row.portfolio_images) })),
       ...((books.data ?? []) as { id: string; name: string; digital_book_images: { photo_id: string; display_order: number }[] }[]).map((row) => ({ id: row.id, name: row.name, kind: "digitals" as const, images: collection(row.digital_book_images) })),
@@ -74,12 +76,21 @@ export async function buildPreviewProfile(supabase: SupabaseClient, permissions:
     skills: (skills.data ?? []) as PublicProfile["skills"],
   };
 
+  const looseDigitals = publicPhotos.filter((photo) => categoryOf(photo.image_type) === "digital");
+  if (!profile.portfolios.some((item) => item.kind === "digitals") && looseDigitals.length) {
+    profile.portfolios.push({ id: "digitals", name: "Digitals", kind: "digitals", images: looseDigitals.map(image) });
+  }
+  // Profile details a client expects; missing ones are left blank on the site and
+  // listed here for the agent.
+  const shown = new Set(profile.stats.map((stat) => stat.label));
+  const missing = ["Height", "Waist", "Shoe", "Eyes", "Hair"].filter((label) => !shown.has(label));
   const live = talent.publication_status === "published" && talent.show_on_website;
   const warnings = [
     !live && `Not live: status is "${talent.publication_status}"${talent.show_on_website ? "" : " and website visibility is off"}.`,
     !profile.boards.length && "Not on any public board, so it will not appear on board pages or the roster.",
     !publicPhotos.length && "No public images: the profile will show a placeholder. Mark images public in the Media tab.",
     talent.is_minor && talent.consent_status !== "granted" && "Minor without granted guardian consent.",
+    talent.show_measurements && missing.length > 0 && `Missing on the profile: ${missing.join(", ").toLowerCase()}.`,
   ].filter(Boolean) as string[];
 
   return { profile, live, warnings };

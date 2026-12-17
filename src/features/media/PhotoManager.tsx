@@ -13,6 +13,7 @@ import { createClient } from "@/lib/supabase/client";
 import { readForm } from "@/lib/read-form";
 import { useMutation } from "@/lib/use-mutation";
 import { PhotoCropDialog } from "./PhotoCropDialog";
+import { categoryLabel, categoryOf } from "./portfolio";
 import { IMAGE_MIME_TYPES, IMAGE_TYPES, MAX_IMAGE_BYTES, type MediaPhoto } from "./types";
 import { FinalError, runAll, withRetry } from "./upload";
 import { LIBRARY_BUCKET } from "./urls";
@@ -22,7 +23,8 @@ const FILTERS = [
   { key: "all", label: "All", matches: () => true },
   { key: "website", label: "On website", matches: (photo: MediaPhoto) => photo.public },
   { key: "private", label: "Private", matches: (photo: MediaPhoto) => !photo.public },
-  { key: "digital", label: "Digitals", matches: (photo: MediaPhoto) => photo.image_type === "digital" },
+  { key: "digital", label: "Digitals", matches: (photo: MediaPhoto) => categoryOf(photo.image_type) === "digital" },
+  { key: "unsorted", label: "Unsorted", matches: (photo: MediaPhoto) => !categoryOf(photo.image_type) },
   { key: "cds", label: "From CDS", matches: (photo: MediaPhoto) => photo.source === "cds" },
 ] as const;
 
@@ -193,6 +195,7 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
           <span className="rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-800">#{order.indexOf(photo) + 1}</span>
           {photo.featured && <Badge tone="review">Primary</Badge>}
           {photo.cropped && <Badge tone="internal">Cropped</Badge>}
+          {categoryLabel(photo.image_type) && <Badge tone="neutral">{categoryLabel(photo.image_type)}</Badge>}
           {photo.public ? <Badge tone="public">On website</Badge> : <Badge tone="private">Private</Badge>}
           {photo.review_status === "pending" && <Badge tone="review">From talent · review</Badge>}
           {photo.review_status === "rejected" && <Badge tone="inactive">Not used</Badge>}

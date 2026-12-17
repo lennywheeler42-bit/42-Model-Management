@@ -25,7 +25,8 @@ export type TalentCardData = {
   boardPaths: string[];
 };
 
-export type ProfileImage = { src: string; alt: string };
+// category: the portfolio category (features/media/portfolio.ts), when staff or the AI set one.
+export type ProfileImage = { src: string; alt: string; category?: string | null };
 
 export type PublicProfile = {
   id: string;

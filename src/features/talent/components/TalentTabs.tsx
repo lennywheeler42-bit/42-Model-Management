@@ -11,6 +11,7 @@ import { heightLabel, lengthLabel, formatDate } from "@/lib/format";
 import { BoardAssignments } from "@/features/boards/BoardAssignments";
 import { toBoardChoice } from "@/features/boards/tree";
 import { CollectionManager } from "@/features/media/CollectionManager";
+import { PortfolioCurator } from "@/features/media/PortfolioCurator";
 import { PhotoManager } from "@/features/media/PhotoManager";
 import { VideoManager } from "@/features/media/VideoManager";
 import { loadMedia } from "@/features/media/queries";
@@ -146,8 +147,12 @@ export async function TalentTabBody({ tab, talent, supabase, permissions }: Prop
       const canManage = can("media.manage");
       return <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e7e7e3] bg-white px-5 py-4">
-          <p className="text-sm text-[#5f615b]">Print-ready comp card from any photo in this gallery, using your crops.</p>
-          <ButtonLink href={`/dashboard/talent/${id}/comp-card`} size="sm" variant="secondary">Comp card</ButtonLink>
+          <p className="text-sm text-[#5f615b]">Let the AI sort the photos and propose the running order, or print a comp card from any photo, using your crops.</p>
+          <div className="flex flex-wrap gap-2">
+            {canManage && <PortfolioCurator talentId={id} photos={media.photos} publicHref={`/preview/talent/${id}`} />}
+            <ButtonLink href={`/preview/talent/${id}`} size="sm" variant="secondary">Preview</ButtonLink>
+            <ButtonLink href={`/dashboard/talent/${id}/comp-card`} size="sm" variant="secondary">Comp card</ButtonLink>
+          </div>
         </div>
         <Card><PhotoManager talentId={id} photos={media.photos} canManage={canManage} /></Card>
         <Card><CollectionManager talentId={id} kind="portfolio" collections={media.portfolios} photos={media.photos} canManage={canManage} /></Card>

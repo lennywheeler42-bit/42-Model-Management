@@ -8,10 +8,14 @@ import { ProfileHero } from "./profile/ProfileHero";
 import { ProfileTabs } from "./profile/ProfileTabs";
 import type { ProfileImage, PublicProfile, TalentCardData } from "./types";
 
-// Public talent profile: full-bleed hero, sticky section tabs, then Portfolio,
-// Video, Digitals, Stats and Book. Rendered for live profiles and for staff
-// previews, so a preview shows exactly what publishing will show. Sections with
-// no content are left out; nothing is invented.
+// Public talent profile, laid out like a luxury agency book:
+// 1. the cover photograph, whole, beside the name, measurements and booking;
+// 2. the portfolio in the running order staff approved, every photo at its own
+//    shape, with a filter by category when there are several;
+// 3. video, digitals, details and booking.
+// Rendered for live profiles and for staff previews, so a preview shows exactly
+// what publishing will show. Sections with no content are left out; only
+// verified information is shown and nothing is invented.
 export function ProfileView({ talent, related = [], backHref = "/models" }: { talent: PublicProfile; related?: TalentCardData[]; backHref?: string }) {
   // Digitals are captioned by their alt text when staff set a short one (e.g. "Front", "3/4").
   const caption = (image: ProfileImage) => (image.alt && !image.alt.includes("42 Model Management") && !image.alt.includes(talent.name) && image.alt.length <= 24 ? image.alt : null);
@@ -20,77 +24,68 @@ export function ProfileView({ talent, related = [], backHref = "/models" }: { ta
   // Portfolio: the gallery, or the first book when there is no gallery.
   const portfolio = talent.gallery.length ? talent.gallery : books[0]?.images ?? [];
   const moreBooks = talent.gallery.length ? books : books.slice(1);
-  const heroImages = [{ src: talent.image, alt: talent.imageAlt }, ...portfolio.filter((image) => image.src !== talent.image)].slice(0, 3);
-  const categories = talent.boards.map((board) => board.name.split(" / ").pop() as string).slice(0, 3);
+  const cover = { src: talent.image, alt: talent.imageAlt };
+  // The cover already fills the first screen; the book continues from the next photo
+  // (the viewer still has every photo).
+  const book = portfolio.length > 3 ? portfolio.filter((image) => image.src !== talent.image) : portfolio;
+  const categories = talent.boards.map((board) => board.name.split(" / ").pop() as string).filter((name, index, all) => all.indexOf(name) === index).slice(0, 3);
   const firstName = talent.firstName || talent.name;
   const bookingHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Booking enquiry: ${talent.name}`)}`;
+  const hasDetails = Boolean(talent.bio) || talent.skills.length > 0;
 
   const tabs = [
-    portfolio.length ? { id: "portfolio", label: "Portfolio" } : null,
+    book.length ? { id: "portfolio", label: "Portfolio" } : null,
     talent.videos.length ? { id: "video", label: "Video" } : null,
     digitals.length ? { id: "digitals", label: "Digitals" } : null,
-    { id: "stats", label: "Stats" },
+    hasDetails ? { id: "details", label: "Details" } : null,
     { id: "book", label: "Book" },
   ].filter((tab): tab is { id: string; label: string } => Boolean(tab));
 
   return <>
-    <ProfileHero images={heroImages} name={talent.name} categories={categories} hasVideo={talent.videos.length > 0} backHref={backHref} />
+    <ProfileHero cover={cover} name={talent.name} categories={categories} stats={talent.stats} bookingHref={bookingHref} firstName={firstName}
+      hasDigitals={digitals.length > 0} hasVideo={talent.videos.length > 0} backHref={backHref} />
     <ProfileTabs tabs={tabs} />
 
-    {portfolio.length > 0 && <Section id="portfolio" title="Portfolio" description={`A selection of editorial, commercial and lifestyle work featuring ${firstName}.`}
-      mobileAction={<ViewAllButton gallery="portfolio" />}>
-      <PhotoGallery id="portfolio" photos={portfolio} label={`${talent.name} portfolio`} />
+    {book.length > 0 && <Section id="portfolio" title="Portfolio" action={<ViewAllButton gallery="portfolio" label="Full screen" />}>
+      <PhotoGallery id="portfolio" photos={book} label={`${talent.name} portfolio`} filterable />
     </Section>}
 
-    {moreBooks.map((book) => <Section key={book.id} id={`book-${book.id}`} title={book.name} description="From the book." mobileAction={<ViewAllButton gallery={`book-${book.id}`} />}>
-      <PhotoGallery id={`book-${book.id}`} photos={book.images} label={`${talent.name}: ${book.name}`} />
+    {moreBooks.map((item) => <Section key={item.id} id={`book-${item.id}`} title={item.name} action={<ViewAllButton gallery={`book-${item.id}`} label="Full screen" />}>
+      <PhotoGallery id={`book-${item.id}`} photos={item.images} label={`${talent.name}: ${item.name}`} />
     </Section>)}
 
-    {talent.videos.length > 0 && <Section id="video" title="Video" description="Runway, commercial reels and behind the scenes.">
-      <div className={`grid gap-4 ${talent.videos.length > 1 ? "lg:grid-cols-2" : ""}`}>
+    {talent.videos.length > 0 && <Section id="video" title="Video" tone="dark">
+      <div className={`grid gap-6 ${talent.videos.length > 1 ? "lg:grid-cols-2" : ""}`}>
         {talent.videos.map((video) => {
           const embed = video.externalId ? embedUrl(video.provider, video.externalId) : null;
-          return <div key={video.id} className="relative aspect-video overflow-hidden bg-[#1a1a19]">
+          return <div key={video.id} className="relative aspect-video overflow-hidden bg-black">
             {embed
               ? <iframe src={embed} title={video.title || `${talent.name} video`} loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen className="absolute inset-0 h-full w-full border-0" />
-              : video.src && <video src={video.src} controls preload="metadata" playsInline className="absolute inset-0 h-full w-full object-cover" aria-label={video.title || `${talent.name} video`} />}
+              : video.src && <video src={video.src} controls preload="metadata" playsInline className="absolute inset-0 h-full w-full object-contain" aria-label={video.title || `${talent.name} video`} />}
           </div>;
         })}
       </div>
     </Section>}
 
-    {digitals.length > 0 && <Section id="digitals" title="Digitals" description="Natural, unretouched images for casting use." mobileAction={<ViewAllButton gallery="digitals" />}>
+    {digitals.length > 0 && <Section id="digitals" title="Digitals" note="Natural, current and unretouched." action={<ViewAllButton gallery="digitals" label="Full screen" />}>
       <PhotoGallery id="digitals" variant="digitals" photos={digitals.map((image) => ({ ...image, caption: caption(image) }))} label={`${talent.name} digitals`} />
     </Section>}
 
-    <Section id="stats" title="Stats" description={talent.bio || null}>
-      {talent.stats.length > 0
-        ? <dl className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-5 lg:flex lg:flex-wrap lg:gap-x-12">
-            {talent.stats.map((stat) => <div key={stat.label} className="flex min-w-0 flex-col gap-1.5">
-              <dt className="label-sm order-2 !text-[9px] text-[var(--muted)] lg:order-1">{stat.label}</dt>
-              {/* "6' 2" / 188 cm": imperial large, metric small underneath. */}
-              <dd className="order-1 lg:order-2">
-                <span className="serif block text-[22px] leading-none sm:text-[24px]">{stat.value.split(" / ")[0]}</span>
-                {stat.value.includes(" / ") && <span className="mt-1 block text-[10px] tracking-[.08em] text-[var(--muted)]">{stat.value.split(" / ").slice(1).join(" / ")}</span>}
-              </dd>
-            </div>)}
-          </dl>
-        : <p className="serif text-[18px] italic text-[var(--muted)]">Measurements are available on request.</p>}
-      {talent.skills.length > 0 && <ul className="mt-10 flex flex-wrap gap-2" aria-label="Skills">{talent.skills.map((skill) => <li key={`${skill.category}-${skill.skill}`} className="label-sm border border-[var(--line)] px-3 py-2 !text-[9px]">
+    {hasDetails && <Section id="details" title="Details">
+      {talent.bio && <p className="serif max-w-2xl text-[19px] leading-[1.55] text-[var(--ink)]/85">{talent.bio}</p>}
+      {talent.skills.length > 0 && <ul className={`${talent.bio ? "mt-10" : ""} flex flex-wrap gap-2`} aria-label="Skills">{talent.skills.map((skill) => <li key={`${skill.category}-${skill.skill}`} className="label-sm border border-[var(--line)] px-3 py-2 !text-[9px]">
         {skill.skill}{skill.level ? <span className="ml-2 text-[var(--muted)]">{skill.level}</span> : null}
       </li>)}</ul>}
-    </Section>
+    </Section>}
 
-    <section id="book" className="scroll-mt-16 border-t border-[var(--line)]">
-      <div className="container flex flex-col items-stretch gap-4 py-12 sm:py-16 md:flex-row md:items-center md:justify-between">
+    <section id="book" className="scroll-mt-16 bg-[#0b0b0a] text-white">
+      <div className="container flex flex-col items-stretch gap-8 py-16 sm:py-24 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="label-sm text-[var(--muted)]">Book</p>
-          <p className="display mt-3 text-[clamp(30px,4vw,48px)] uppercase leading-none">{talent.name}</p>
+          <p className="label-sm text-white/55">Bookings</p>
+          <p className="display mt-4 text-[clamp(34px,5vw,64px)] uppercase leading-none">{talent.name}</p>
+          <p className="serif mt-4 text-[17px] text-white/60">Represented by 42 Model Management.</p>
         </div>
-        <div className="flex flex-col items-stretch gap-3 md:items-end">
-          <a href={bookingHref} className="label flex items-center justify-center gap-4 bg-[var(--ink)] px-10 py-5 text-white transition-colors hover:bg-[#2c2c2a]">Book {firstName} <ArrowRight size={15} aria-hidden /></a>
-          <p className="label-sm text-center !text-[9px] text-[var(--muted)] md:text-right">Inquire at 42 Model Management</p>
-        </div>
+        <a href={bookingHref} className="label flex items-center justify-center gap-4 bg-white px-12 py-5 text-[var(--ink)] transition-colors hover:bg-white/85">Book {firstName} <ArrowRight size={15} aria-hidden /></a>
       </div>
     </section>
 
@@ -103,23 +98,20 @@ export function ProfileView({ talent, related = [], backHref = "/models" }: { ta
   </>;
 }
 
-// Two columns on desktop (title + note on the left, content on the right);
-// on phones the title sits above the content with an optional "View all".
-function Section({ id, title, description, mobileAction, children }: { id: string; title: string; description: string | null; mobileAction?: ReactNode; children: ReactNode }) {
-  return <section id={id} className="scroll-mt-16 border-b border-[var(--line)]">
-    <div className="container grid gap-5 py-10 sm:py-14 lg:grid-cols-[240px_1fr] lg:gap-12">
-      <div>
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="label !text-[13px] !tracking-[.26em] sm:!text-[15px]">{title}</h2>
-          {mobileAction && <div className="sm:hidden">{mobileAction}</div>}
+// A titled section: a quiet heading line above full-width content, so the photos
+// get the whole width of the page.
+function Section({ id, title, note, action, tone = "light", children }: { id: string; title: string; note?: string; action?: ReactNode; tone?: "light" | "dark"; children: ReactNode }) {
+  const dark = tone === "dark";
+  return <section id={id} className={`scroll-mt-16 ${dark ? "bg-[#0b0b0a] text-white" : ""}`}>
+    <div className="container py-14 sm:py-20">
+      <div className={`mb-10 flex items-end justify-between gap-6 border-b pb-5 sm:mb-12 ${dark ? "border-white/15" : "border-[var(--line)]"}`}>
+        <div>
+          <h2 className="label !text-[13px] !tracking-[.28em]">{title}</h2>
+          {note && <p className={`serif mt-3 text-[16px] ${dark ? "text-white/60" : "text-[var(--muted)]"}`}>{note}</p>}
         </div>
-        <span aria-hidden className="mt-4 hidden h-px w-7 bg-[var(--ink)]/40 lg:block" />
-        {description && <p className="serif mt-5 hidden max-w-[220px] text-[16px] leading-[1.45] text-[var(--muted)] lg:block">{description}</p>}
+        {action}
       </div>
-      <div className="min-w-0">
-        {description && id === "stats" && <p className="serif -mt-1 mb-6 text-[16px] leading-snug text-[var(--muted)] lg:hidden">{description}</p>}
-        {children}
-      </div>
+      {children}
     </div>
   </section>;
 }

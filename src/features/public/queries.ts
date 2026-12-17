@@ -6,6 +6,7 @@ import { PLACEHOLDER_IMAGE, type PublicBoard, type PublicProfile, type TalentCar
 import { log } from "@/lib/log";
 import { publicCache } from "./cache";
 import { boardAndDescendantPaths, cardBoard } from "./board-paths";
+import { categoryOf } from "@/features/media/portfolio";
 
 // Public website reads. Always the anonymous role through the public-safe views, so
 // drafts, archived, internal-only, and private fields can never be returned. A
@@ -120,8 +121,9 @@ const cachedProfile = publicCache(async (slug: string): Promise<PublicProfile | 
   const [firstName, ...rest] = row.display_name.split(" ");
   const alt = (value: string | null) => value || `${row.display_name} — 42 Model Management`;
   const images = items.filter((item) => item.media_type === "image" && item.image_path);
-  const toImage = (item: { image_path: string | null; alt_text: string | null }) => ({ src: publicImageUrl(supabase, item.image_path), alt: alt(item.alt_text) });
-  const looseDigitals = images.filter((item) => item.image_type === "digital");
+  const toImage = (item: { image_path: string | null; alt_text: string | null; image_type?: string | null }) => ({ src: publicImageUrl(supabase, item.image_path), alt: alt(item.alt_text), category: categoryOf(item.image_type) });
+  const isDigital = (item: Media) => categoryOf(item.image_type) === "digital";
+  const looseDigitals = images.filter(isDigital);
   const collections = ((portfolios.data ?? []) as { id: string; kind: "portfolio" | "digitals"; name: string; images: { image_path: string; alt_text: string | null }[] }[])
     .filter((portfolio) => portfolio.images.length)
     .map((portfolio) => ({ id: portfolio.id, name: portfolio.name, kind: portfolio.kind, images: portfolio.images.map(toImage) }));
@@ -140,7 +142,7 @@ const cachedProfile = publicCache(async (slug: string): Promise<PublicProfile | 
     boards: (row.boards ?? []).map((board) => ({ name: board.name, path: board.path })),
     stats: statsFor(row, row.gender),
     // Digitals (casting snapshots) get their own section, never the portfolio grid.
-    gallery: images.filter((item) => item.image_type !== "digital").map(toImage),
+    gallery: images.filter((item) => !isDigital(item)).map(toImage),
     portfolios: [
       ...collections,
       ...(!collections.some((collection) => collection.kind === "digitals") && looseDigitals.length
