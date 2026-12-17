@@ -76,8 +76,10 @@ export async function buildPreviewProfile(supabase: SupabaseClient, permissions:
     skills: (skills.data ?? []) as PublicProfile["skills"],
   };
 
-  const looseDigitals = publicPhotos.filter((photo) => categoryOf(photo.image_type) === "digital");
-  if (!profile.portfolios.some((item) => item.kind === "digitals") && looseDigitals.length) {
+  // Same as the live site: digitals in no digitals book show after the book's.
+  const inDigitalBooks = new Set(profile.portfolios.filter((item) => item.kind === "digitals").flatMap((item) => item.images.map((image) => image.src)));
+  const looseDigitals = publicPhotos.filter((photo) => categoryOf(photo.image_type) === "digital" && !inDigitalBooks.has(image(photo).src));
+  if (looseDigitals.length) {
     profile.portfolios.push({ id: "digitals", name: "Digitals", kind: "digitals", images: looseDigitals.map(image) });
   }
   // Profile details a client expects; missing ones are left blank on the site and

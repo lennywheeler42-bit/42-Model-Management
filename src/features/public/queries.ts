@@ -123,10 +123,12 @@ const cachedProfile = publicCache(async (slug: string): Promise<PublicProfile | 
   const images = items.filter((item) => item.media_type === "image" && item.image_path);
   const toImage = (item: { image_path: string | null; alt_text: string | null; image_type?: string | null }) => ({ src: publicImageUrl(supabase, item.image_path), alt: alt(item.alt_text), category: categoryOf(item.image_type) });
   const isDigital = (item: Media) => categoryOf(item.image_type) === "digital";
-  const looseDigitals = images.filter(isDigital);
-  const collections = ((portfolios.data ?? []) as { id: string; kind: "portfolio" | "digitals"; name: string; images: { image_path: string; alt_text: string | null }[] }[])
-    .filter((portfolio) => portfolio.images.length)
-    .map((portfolio) => ({ id: portfolio.id, name: portfolio.name, kind: portfolio.kind, images: portfolio.images.map(toImage) }));
+  const books = ((portfolios.data ?? []) as { id: string; kind: "portfolio" | "digitals"; name: string; images: { image_path: string; alt_text: string | null }[] }[])
+    .filter((portfolio) => portfolio.images.length);
+  // Digitals on the website that are in no digitals book still show, after the book's.
+  const inDigitalBooks = new Set(books.filter((book) => book.kind === "digitals").flatMap((book) => book.images.map((image) => image.image_path)));
+  const looseDigitals = images.filter((item) => isDigital(item) && !inDigitalBooks.has(item.image_path as string));
+  const collections = books.map((portfolio) => ({ id: portfolio.id, name: portfolio.name, kind: portfolio.kind, images: portfolio.images.map(toImage) }));
 
   return {
     id: row.id,
@@ -145,8 +147,7 @@ const cachedProfile = publicCache(async (slug: string): Promise<PublicProfile | 
     gallery: images.filter((item) => !isDigital(item)).map(toImage),
     portfolios: [
       ...collections,
-      ...(!collections.some((collection) => collection.kind === "digitals") && looseDigitals.length
-        ? [{ id: "digitals", name: "Digitals", kind: "digitals" as const, images: looseDigitals.map(toImage) }] : []),
+      ...(looseDigitals.length ? [{ id: "digitals", name: "Digitals", kind: "digitals" as const, images: looseDigitals.map(toImage) }] : []),
     ],
     videos: items.filter((item) => item.media_type === "video").map((item) => ({
       id: item.id, title: item.title ?? "", provider: item.provider ?? "", externalId: item.external_id, src: item.video_path ? publicImageUrl(supabase, item.video_path) : null,

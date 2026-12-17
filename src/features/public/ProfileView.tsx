@@ -20,14 +20,24 @@ export function ProfileView({ talent, related = [], backHref = "/models" }: { ta
   // Digitals are captioned by their alt text when staff set a short one (e.g. "Front", "3/4").
   const caption = (image: ProfileImage) => (image.alt && !image.alt.includes("42 Model Management") && !image.alt.includes(talent.name) && image.alt.length <= 24 ? image.alt : null);
   const books = talent.portfolios.filter((portfolio) => portfolio.kind === "portfolio");
-  const digitals = talent.portfolios.filter((portfolio) => portfolio.kind === "digitals").flatMap((portfolio) => portfolio.images);
-  // Portfolio: the gallery, or the first book when there is no gallery.
+  // Portfolio: the gallery, or the first book when there is no gallery. Books hold
+  // only photos that are already in the gallery, so with a gallery they are not shown
+  // again: every photo appears once on the page.
   const portfolio = talent.gallery.length ? talent.gallery : books[0]?.images ?? [];
-  const moreBooks = talent.gallery.length ? books : books.slice(1);
+  // The cover fills the first screen, so it is shown nowhere else on the page (the
+  // full-screen viewer of the portfolio still opens on every photo).
+  const shown = new Set([talent.image, ...portfolio.map((image) => image.src)]);
+  // Digitals: every digitals book, then loose digitals, each photo once and never
+  // one already in the portfolio.
+  const digitals = talent.portfolios.filter((item) => item.kind === "digitals").flatMap((item) => item.images)
+    .filter((image, index, all) => !shown.has(image.src) && all.findIndex((other) => other.src === image.src) === index);
+  digitals.forEach((image) => shown.add(image.src));
+  // Further books show only photos not already on the page.
+  const moreBooks = (talent.gallery.length ? books : books.slice(1))
+    .map((book) => ({ ...book, images: book.images.filter((image) => !shown.has(image.src)) }))
+    .filter((book) => book.images.length);
   const cover = { src: talent.image, alt: talent.imageAlt };
-  // The cover already fills the first screen; the book continues from the next photo
-  // (the viewer still has every photo).
-  const book = portfolio.length > 3 ? portfolio.filter((image) => image.src !== talent.image) : portfolio;
+  const book = portfolio.filter((image) => image.src !== talent.image);
   const categories = talent.boards.map((board) => board.name.split(" / ").pop() as string).filter((name, index, all) => all.indexOf(name) === index).slice(0, 3);
   const firstName = talent.firstName || talent.name;
   const bookingHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Booking enquiry: ${talent.name}`)}`;
