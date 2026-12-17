@@ -1,14 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { TalentCard } from "@/components/TalentCard";
 import { cmsMediaUrl, getSiteSettings } from "@/features/cms/queries";
 import { getPublicBoards, getRoster } from "@/features/public/queries";
-import { HERO_VIDEO_URL, SITE_MEDIA, siteOrigin } from "@/lib/site";
+import { HERO_FRAMES, HERO_VIDEO_URL, SITE_MEDIA, siteOrigin } from "@/lib/site";
+import { HomeHero } from "@/components/HomeHero";
 
 // Two-line display headings: the second line is set in italics.
 function Headline({ text }: { text?: string }) {
@@ -24,7 +25,9 @@ export default async function Home() {
   // chosen, the agency's own B-roll is used (SITE_MEDIA), never stock photography.
   // The hero film plays over the image, which shows while it loads and for visitors
   // who prefer less motion.
-  const heroImage = cmsMediaUrl(settings.home_hero.image_path) ?? SITE_MEDIA.hero;
+  // A hero image chosen in Website → Settings takes the third place in the spread.
+  const chosenHero = cmsMediaUrl(settings.home_hero.image_path);
+  const heroFrames = chosenHero ? [HERO_FRAMES[0], HERO_FRAMES[1], { src: chosenHero, wide: "50% 20%", narrow: "50% 20%" }] : HERO_FRAMES;
   const aboutImage = cmsMediaUrl(settings.home_about.image_path) ?? SITE_MEDIA.about;
   const topBoards = boards.filter((board) => board.depth === 0);
   const site = siteOrigin() ?? "";
@@ -41,17 +44,9 @@ export default async function Home() {
 
   return (
     <main className="overflow-hidden">
-      {/* As on 42modelmanagement.com: the film, full screen, with the large logo at its center. */}
-      <section className="relative flex h-[100svh] min-h-[560px] items-center justify-center bg-black text-white">
-        <Image src={heroImage} alt="" fill priority sizes="100vw" className="object-cover object-[center_30%] grayscale" />
-        <video aria-hidden autoPlay muted loop playsInline preload="auto" poster={heroImage} className="absolute inset-0 h-full w-full object-cover motion-reduce:hidden">
-          <source src={HERO_VIDEO_URL} type="video/mp4" />
-        </video>
-        <div aria-hidden className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/50 to-transparent" />
-        <SiteHeader dark showLogo={false} />
-        <h1 className="relative z-10 m-0 px-6 leading-none"><BrandLogo variant="full" alt="42 Model Management" priority className="h-auto w-[clamp(240px,27vw,460px)] drop-shadow-[0_22px_64px_rgba(0,0,0,.65)]" /></h1>
-        <a href="#roster" aria-label="Scroll to the roster" className="absolute bottom-7 left-1/2 z-10 -translate-x-1/2 text-white/70 transition-colors hover:text-white"><ChevronDown size={26} strokeWidth={1} aria-hidden /></a>
-      </section>
+      {/* The agency's portraits, faces in full; the film is one click away. */}
+      <HomeHero frames={heroFrames} film={HERO_VIDEO_URL} header={<SiteHeader dark showLogo={false} />}
+        logo={<BrandLogo variant="full" alt="42 Model Management" priority className="h-auto w-[clamp(220px,27vw,460px)] drop-shadow-[0_22px_64px_rgba(0,0,0,.65)]" />} />
 
       {topBoards.length > 0 && <nav aria-label="Boards" className="border-b border-[var(--line)] bg-[var(--paper)]">
         <div className="no-scrollbar container flex gap-8 overflow-x-auto sm:justify-center sm:gap-14">
@@ -84,10 +79,10 @@ export default async function Home() {
             </div>
             <p className="serif max-w-md text-[19px] leading-[1.5] text-[var(--muted)] md:justify-self-end">42 is a full-service model management agency built around long-term relationships, sharp creative instinct, and a belief in the individual.</p>
           </div>
-          {/* Agency B-roll (SITE_MEDIA): one tall image beside a grid of four. */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:grid-rows-2 md:gap-4">
-            {SITE_MEDIA.editorial.map((src, index) => <div key={src} className={`image-hover relative min-w-0 overflow-hidden bg-[var(--cream)] ${index === 0 ? "col-span-2 row-span-2 aspect-[4/5] md:aspect-auto" : "aspect-[3/4]"}`}>
-              <Image src={src} alt="" fill sizes={index === 0 ? "(max-width: 768px) 100vw, 50vw" : "(max-width: 768px) 50vw, 25vw"} className="object-cover grayscale" />
+          {/* Agency B-roll (SITE_MEDIA): three portraits across, framed from the top so no head is cut. */}
+          <div className="grid grid-cols-3 gap-2 md:gap-4">
+            {SITE_MEDIA.editorial.map((src) => <div key={src} className="image-hover relative aspect-[3/4] min-w-0 overflow-hidden bg-[var(--cream)]">
+              <Image src={src} alt="" fill sizes="(max-width: 768px) 33vw, 30vw" className="object-cover object-top grayscale" />
             </div>)}
           </div>
         </div>
@@ -95,7 +90,7 @@ export default async function Home() {
 
       <section id="about" className="container grid gap-12 py-20 sm:py-32 md:grid-cols-[1fr_1.15fr] md:items-center md:gap-20">
         <div className="relative aspect-[4/5] overflow-hidden bg-[#dcd7cf]">
-          <Image src={aboutImage} alt="" fill sizes="(max-width: 768px) 100vw, 45vw" className="object-cover grayscale" />
+          <Image src={aboutImage} alt="" fill sizes="(max-width: 768px) 100vw, 45vw" className="object-cover object-[center_20%] grayscale" />
         </div>
         <div>
           {settings.home_about.eyebrow && <p className="label-sm mb-6 text-[var(--muted)]">{settings.home_about.eyebrow}</p>}
