@@ -48,6 +48,10 @@ const nextConfig: NextConfig = {
   // The comp card reads the logo from disk, and public/ is not traced by default.
   outputFileTracingIncludes: { "/api/dashboard/talents/[id]/comp-card": ["./public/brand/logo-mark-480.webp"] },
   images: {
+    // Supabase Storage resizes the photos (src/lib/image-loader.ts); Vercel's
+    // image optimisation allowance ran out on 2026-12-19 and broke new photos.
+    loader: "custom",
+    loaderFile: "./src/lib/image-loader.ts",
     // 90 for talent photos (PHOTO_QUALITY): they are already compressed once.
     qualities: [75, 90],
     remotePatterns: [
