@@ -54,9 +54,15 @@ export function PhotoGallery({ id, photos, variant = "portfolio", label, filtera
             style={{ "--r": item.ratio } as CSSProperties}
             className="group block min-w-0 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ink)] md:[flex:var(--r)_1_0%]">
             <span className="relative block overflow-hidden bg-[#e9e6e0]" style={{ aspectRatio: item.ratio }}>
-              {/* A photo that loaded before the page became interactive fires no onLoad, so it is also measured when it mounts. */}
+              {/* Measured on mount if already loaded (no onLoad fires for a photo that loaded
+                  before the page became interactive), and on the element's own load event,
+                  which still fires when a row is rearranged while the photo is loading. */}
               <Image src={photo.src} alt={photo.alt} fill quality={PHOTO_QUALITY} onLoad={(event) => measure(photo.src, event.currentTarget)}
-                ref={(element: HTMLImageElement | null) => { if (element?.complete) measure(photo.src, element); }}
+                ref={(element: HTMLImageElement | null) => {
+                  if (!element) return;
+                  if (element.complete) measure(photo.src, element);
+                  else element.addEventListener("load", () => measure(photo.src, element), { once: true });
+                }}
                 sizes={rowImageSizes(row, item, digitals ? { gap: 16, phone: "50vw" } : { gap: 24, phone: "100vw", half })}
                 className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.015]" />
             </span>
