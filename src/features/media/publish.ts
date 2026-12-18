@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { log } from "@/lib/log";
-import { staleCopies } from "./copies";
+import { staleCopies, WEB_COPY_VERSION } from "./copies";
 import { makeWebCopy, readStored } from "./library";
 import { LIBRARY_BUCKET } from "./urls";
 
@@ -11,7 +11,7 @@ export type PublishablePhoto = { id: string; storage_path: string; storage_bucke
 // sized for the web. Library originals can be very large, so they are never copied as is.
 export async function writeWebCopy(supabase: SupabaseClient, talentId: string, photo: PublishablePhoto) {
   const source = await readStored(supabase, photo.cropped_path ? LIBRARY_BUCKET : photo.storage_bucket, photo.cropped_path ?? photo.storage_path);
-  const path = `talent/${talentId}/${photo.id}-${Date.now()}.jpg`;
+  const path = `talent/${talentId}/${photo.id}-${Date.now()}-${WEB_COPY_VERSION}.jpg`;
   const { error } = await supabase.storage.from("talent-public").upload(path, await makeWebCopy(source), { contentType: "image/jpeg" });
   if (error) throw error;
   return path;

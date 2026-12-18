@@ -9,7 +9,8 @@ import { LIBRARY_BUCKET } from "./urls";
 // WebForFashion's resized files (about 950 px) on the website; the originals were
 // copied into the library afterwards, privately. This rewrites the website copy of
 // every photo that is on the website from its original (its crop if staff framed it),
-// at the usual web size. Which photos are on the website does not change, originals
+// with the current copy settings (webCopyPlan, copies.ts: small photos enlarged on the
+// server, light sharpening), so it also remakes copies made before them. Which photos are on the website does not change, originals
 // are never altered, and a photo whose copy is already current is left alone, so it
 // can be stopped and run again. Runs as the caller: RLS and storage policies apply.
 

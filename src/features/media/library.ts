@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { webCopyPlan } from "./copies";
 import { cropPixels, uprightSize, type Crop } from "./crop";
 import { LIBRARY_BUCKET } from "./urls";
 
@@ -9,7 +10,6 @@ import { LIBRARY_BUCKET } from "./urls";
 // Everything runs as the caller, so RLS and storage policies apply.
 
 const THUMBNAIL_EDGE = 800;
-const WEB_EDGE = 2400;
 const MAX_INPUT_PIXELS = 120_000_000;
 
 const FORMATS: Record<string, { extension: string; mime: string }> = {
@@ -39,9 +39,17 @@ export async function inspectImage(bytes: Buffer) {
 export const makeThumbnail = (bytes: Buffer) => sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).rotate()
   .resize({ width: THUMBNAIL_EDGE, height: THUMBNAIL_EDGE, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 78, mozjpeg: true }).toBuffer();
 
-// What the website serves: never the full original.
-export const makeWebCopy = (bytes: Buffer) => sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).rotate()
-  .resize({ width: WEB_EDGE, height: WEB_EDGE, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 85, mozjpeg: true }).toBuffer();
+// What the website serves: never the full original. Sized and lightly sharpened as
+// webCopyPlan says (copies.ts); the original itself is never changed.
+export async function makeWebCopy(bytes: Buffer) {
+  const info = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+  const { width, height } = uprightSize(info.width ?? 1, info.height ?? 1, info.orientation);
+  const plan = webCopyPlan(width, height);
+  return sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).rotate()
+    .resize({ width: plan.target, height: plan.target, fit: "inside", kernel: "lanczos3" })
+    .sharpen({ sigma: plan.sigma, m1: 0.5, m2: 2.2, x1: 2, y2: 12, y3: 18 })
+    .jpeg({ quality: 90, mozjpeg: true, chromaSubsampling: "4:4:4" }).toBuffer();
+}
 
 export async function makeCrop(bytes: Buffer, crop: Crop) {
   const info = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();

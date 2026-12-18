@@ -1,7 +1,7 @@
 // Photo crop geometry. Run: npm run test:unit
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hasOutdatedWebCopy, isWebCopyPath, staleCopies } from "../../src/features/media/copies.ts";
+import { hasOutdatedWebCopy, isCurrentWebCopyPath, isWebCopyPath, staleCopies, webCopyPlan } from "../../src/features/media/copies.ts";
 import { cropPixels, cropToFrame, frameToCrop, imageScale, uprightSize, MAX_ZOOM } from "../../src/features/media/crop.ts";
 
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
@@ -72,6 +72,9 @@ test("sideways EXIF orientations swap width and height", () => {
 test("a website copy made from the stored photo is told from the first import's small file", () => {
   const id = "f0725627-30e9-47b3-bf65-7621087bc61d";
   assert.equal(isWebCopyPath(id, `talent/t-1/${id}-1794324508412.jpg`), true);
+  assert.equal(isWebCopyPath(id, `talent/t-1/${id}-1794324508412-v2.jpg`), true);
+  assert.equal(isCurrentWebCopyPath(id, `talent/t-1/${id}-1794324508412-v2.jpg`), true);
+  assert.equal(isCurrentWebCopyPath(id, `talent/t-1/${id}-1794324508412.jpg`), false);
   // The first CDS import: WebForFashion's resized file, named after its media id.
   assert.equal(isWebCopyPath(id, `talent/t-1/${id}-cds-6750110.jpg`), false);
   assert.equal(isWebCopyPath(id, `talent/t-1/${id}-photo.jpg`), false);
@@ -84,11 +87,25 @@ test("only photos on the website, from the library, with an old copy are remade"
   const id = "f0725627-30e9-47b3-bf65-7621087bc61d";
   const photo = { id, public: true, storage_bucket: "model-photos", public_storage_path: `talent/t-1/${id}-cds-6750110.jpg` };
   assert.equal(hasOutdatedWebCopy(photo, "model-photos"), true);
+  // A copy made before the v2 settings (lighter, softer) is remade too.
+  assert.equal(hasOutdatedWebCopy({ ...photo, public_storage_path: `talent/t-1/${id}-1794324508412.jpg` }, "model-photos"), true);
   // Already remade: running the update again changes nothing.
-  assert.equal(hasOutdatedWebCopy({ ...photo, public_storage_path: `talent/t-1/${id}-1794324508412.jpg` }, "model-photos"), false);
+  assert.equal(hasOutdatedWebCopy({ ...photo, public_storage_path: `talent/t-1/${id}-1794324508412-v2.jpg` }, "model-photos"), false);
   // Private photos stay private: the update never puts a photo on the website.
   assert.equal(hasOutdatedWebCopy({ ...photo, public: false }, "model-photos"), false);
   assert.equal(hasOutdatedWebCopy({ ...photo, public_storage_path: null }, "model-photos"), false);
   // Outside the library the website copy is the stored file itself.
   assert.equal(hasOutdatedWebCopy({ ...photo, storage_bucket: "talent-private" }, "model-photos"), false);
+});
+
+test("website copies: small photos are enlarged on the server and sharpened a little more", () => {
+  // A full-size photo keeps its size (at most 2400 px) and gets the lightest sharpening.
+  assert.deepEqual(webCopyPlan(4000, 6000), { target: 2400, sigma: 0.6, enlargement: 0.4 });
+  assert.deepEqual(webCopyPlan(2000, 3000), { target: 2400, sigma: 0.6, enlargement: 0.8 });
+  assert.equal(webCopyPlan(1600, 2000).target, 2000);
+  // A small photo is enlarged to 1800 px on its long edge, never past it.
+  assert.deepEqual(webCopyPlan(802, 1218), { target: 1800, sigma: 0.82, enlargement: 1.478 });
+  assert.equal(webCopyPlan(1218, 802).target, 1800);
+  // Sharpening is capped however small the photo.
+  assert.equal(webCopyPlan(273, 371).sigma, 1.4);
 });
