@@ -4,6 +4,10 @@ export const CONTACT_EMAIL = "lenny@42modelmanagement.com";
 // "Join us" stays on GoHighLevel; submissions flow back via /api/integrations/ghl.
 export const JOIN_URL = "https://funnel.modelluxemedia.com/registration-form";
 
+// "Book" on a model's page opens the agency's GoHighLevel funnel, the same page as
+// "Join us" (owner, 2026-12-18), in a new tab.
+export const BOOKING_URL = JOIN_URL;
+
 // Home page media, from the agency's own sources only (owner instruction):
 // * The hero film is the agency's Vimeo video 1200406710, as on 42modelmanagement.com.
 //   Its player embed is locked to that domain, so the public file link is used;

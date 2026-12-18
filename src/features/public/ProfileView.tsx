@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import { TalentCard } from "@/components/TalentCard";
 import { embedUrl } from "@/features/media/video";
-import { CONTACT_EMAIL } from "@/lib/site";
+import { BOOKING_URL } from "@/lib/site";
 import { PhotoGallery, ViewAllButton } from "./profile/PhotoGallery";
 import { ProfileHero } from "./profile/ProfileHero";
 import { ProfileTabs } from "./profile/ProfileTabs";
@@ -40,7 +40,7 @@ export function ProfileView({ talent, related = [], backHref = "/models" }: { ta
   const book = portfolio.filter((image) => image.src !== talent.image);
   const categories = talent.boards.map((board) => board.name.split(" / ").pop() as string).filter((name, index, all) => all.indexOf(name) === index).slice(0, 3);
   const firstName = talent.firstName || talent.name;
-  const bookingHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Booking enquiry: ${talent.name}`)}`;
+  const bookingHref = BOOKING_URL;
   const hasDetails = Boolean(talent.bio) || talent.skills.length > 0;
 
   const tabs = [
@@ -95,7 +95,7 @@ export function ProfileView({ talent, related = [], backHref = "/models" }: { ta
           <p className="display mt-4 text-[clamp(34px,5vw,64px)] uppercase leading-none">{talent.name}</p>
           <p className="serif mt-4 text-[17px] text-white/60">Represented by 42 Model Management.</p>
         </div>
-        <a href={bookingHref} className="label flex items-center justify-center gap-4 bg-white px-12 py-5 text-[var(--ink)] transition-colors hover:bg-white/85">Book {firstName} <ArrowRight size={15} aria-hidden /></a>
+        <a href={bookingHref} target="_blank" rel="noopener noreferrer" className="label flex items-center justify-center gap-4 bg-white px-12 py-5 text-[var(--ink)] transition-colors hover:bg-white/85">Book {firstName} <ArrowRight size={15} aria-hidden /></a>
       </div>
     </section>
 

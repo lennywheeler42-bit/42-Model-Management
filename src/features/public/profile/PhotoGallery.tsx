@@ -39,7 +39,7 @@ export function PhotoGallery({ id, photos, variant = "portfolio", label, filtera
   }, []);
 
   return <>
-    {filterable && present.length > 1 && <div role="group" aria-label="Filter the portfolio" className="no-scrollbar -mx-5 mb-8 flex gap-6 overflow-x-auto px-5 sm:mx-0 sm:px-0">
+    {filterable && present.length > 1 && <div role="group" aria-label="Filter the portfolio" className="no-scrollbar -mx-4 mb-8 flex gap-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       {[{ value: "all", label: "All work" }, ...present].map((item) => <button key={item.value} type="button" aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}
         className={`label-sm shrink-0 border-b pb-2 transition-colors ${filter === item.value ? "border-[var(--ink)] text-[var(--ink)]" : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"}`}>{item.label}</button>)}
     </div>}
