@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import Image from "next/image";
 import { ArrowRight, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { categoryLabel, PORTFOLIO_CATEGORIES } from "@/features/media/portfolio";
-import { justifiedRows, LANDSCAPE } from "../rows";
+import { justifiedRows, LANDSCAPE, rowImageSizes } from "../rows";
 import { PHOTO_QUALITY, type ProfileImage } from "../types";
 
 type Photo = ProfileImage & { caption?: string | null };
@@ -45,8 +45,8 @@ export function PhotoGallery({ id, photos, variant = "portfolio", label, filtera
     </div>}
 
     <ul aria-label={label} className={digitals ? "grid grid-cols-2 gap-3 sm:gap-4 md:block md:space-y-4" : "space-y-4 md:space-y-6"}>
-      {rows.map((row) => <li key={row.map((item) => shown[item.index].src).join("|")}
-        className={`${digitals ? "contents md:flex md:gap-4" : "flex flex-col gap-4 md:flex-row md:gap-6"} ${row.length === 1 && row[0].ratio <= LANDSCAPE && !digitals ? "md:mx-auto md:w-1/2" : ""}`}>
+      {rows.map((row) => { const half = row.length === 1 && row[0].ratio <= LANDSCAPE && !digitals; return <li key={row.map((item) => shown[item.index].src).join("|")}
+        className={`${digitals ? "contents md:flex md:gap-4" : "flex flex-col gap-4 md:flex-row md:gap-6"} ${half ? "md:mx-auto md:w-1/2" : ""}`}>
         {row.map((item) => {
           const photo = shown[item.index];
           const caption = photo.caption;
@@ -55,13 +55,13 @@ export function PhotoGallery({ id, photos, variant = "portfolio", label, filtera
             className="group block min-w-0 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--ink)] md:[flex:var(--r)_1_0%]">
             <span className="relative block overflow-hidden bg-[#e9e6e0]" style={{ aspectRatio: item.ratio }}>
               <Image src={photo.src} alt={photo.alt} fill quality={PHOTO_QUALITY} onLoad={(event) => measure(photo.src, event.currentTarget)}
-                sizes={digitals ? "(max-width: 768px) 50vw, 25vw" : "(max-width: 768px) 100vw, 640px"}
+                sizes={rowImageSizes(row, item, digitals ? { gap: 16, phone: "50vw" } : { gap: 24, phone: "100vw", half })}
                 className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.015]" />
             </span>
             {caption && <span className="label-sm mt-3 block text-center !text-[9px] text-[var(--muted)]">{caption}</span>}
           </button>;
         })}
-      </li>)}
+      </li>; })}
     </ul>
     {open !== null && <Lightbox photos={photos} start={open} onClose={() => setOpen(null)} />}
   </>;
