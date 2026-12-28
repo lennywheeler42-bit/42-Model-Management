@@ -11,7 +11,7 @@ export function HomeHero({ film, header, logo }: { film: string; header: ReactNo
   const [playing, setPlaying] = useState(false);
 
   return <section className="relative h-[100svh] min-h-[560px] overflow-hidden bg-black text-white">
-    <HeroVideo edit="home" buttonClassName="bottom-7 right-5 sm:right-8" />
+    <HeroVideo edit="home" />
     <div aria-hidden className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/70 via-black/30 to-transparent" />
     <div aria-hidden className="absolute inset-x-0 bottom-0 h-[60%] bg-gradient-to-t from-black/90 via-black/50 to-transparent" />
     {header}

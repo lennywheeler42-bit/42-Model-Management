@@ -193,14 +193,13 @@ test.describe("content security policy", () => {
 
 test.describe("hero videos", () => {
   for (const path of ["/", "/models", "/models/women", "/models/men/commercial", "/models/teens", "/login", "/this-page-does-not-exist-e2e"]) {
-    test(`${path} opens with a playing video that can be paused`, async ({ page }) => {
+    test(`${path} opens with a playing video and no pause button`, async ({ page }) => {
       await page.goto(path);
       const video = page.locator("video").first();
       await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.2);
       const upright = await page.evaluate(() => window.matchMedia("(max-aspect-ratio: 1/1)").matches);
       expect(await video.evaluate((element: HTMLVideoElement) => element.currentSrc)).toContain(upright ? "-tall-" : "-wide-");
-      await page.getByRole("button", { name: /pause the background video/i }).click();
-      expect(await video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+      await expect(page.getByRole("button", { name: /background video/i })).toHaveCount(0);
     });
   }
 
@@ -212,13 +211,5 @@ test.describe("hero videos", () => {
     // Jump close to the end: it must come round to the beginning and keep playing.
     await video.evaluate((element: HTMLVideoElement) => { element.currentTime = element.duration - 0.5; });
     await expect.poll(() => video.evaluate((element: HTMLVideoElement) => !element.paused && element.currentTime > 0 && element.currentTime < 5), { timeout: 15_000 }).toBe(true);
-  });
-
-  test("a paused video stays paused when the visitor clicks elsewhere", async ({ page }) => {
-    await page.goto("/models/women");
-    await page.getByRole("button", { name: /pause the background video/i }).click();
-    await page.locator("h1").click();
-    await page.waitForTimeout(500);
-    expect(await page.locator("video").first().evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
   });
 });
