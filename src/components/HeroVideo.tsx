@@ -4,34 +4,48 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { heroFiles, type HeroEdit } from "@/lib/hero-videos";
 
-// A silent, looping video filling its (relative) parent. The poster is the video's
-// first frame, so the page paints at once and the video takes over unnoticed; it is
-// also all that visitors who prefer less motion see, until they press play. Phones
-// held upright get the tall cut. Anything that moves for more than five seconds
-// needs a way to stop it (WCAG 2.2.2), hence the button. A wider screen cuts the floor,
-// never a head: the frame is held at the top.
+// A silent video filling its (relative) parent. It starts by itself and loops for every
+// visitor (owner, 2026-12-29), including those whose device asks for less motion: with
+// Windows animations off the owner saw still pictures. So the pause button must stay
+// (WCAG 2.2.2). The poster is the video's first frame, so the page paints at once and
+// the video takes over unnoticed. Phones held upright get the tall cut. A wider screen
+// cuts the floor, never a head: the frame is held at the top.
 export function HeroVideo({ edit, className = "", buttonClassName = "bottom-6 right-5 sm:right-8" }: { edit: HeroEdit; className?: string; buttonClassName?: string }) {
   const files = heroFiles(edit);
   const video = useRef<HTMLVideoElement>(null);
   const wanted = useRef(true);
   const [playing, setPlaying] = useState(false);
-  const [started, setStarted] = useState(false);
 
   useEffect(() => {
     const element = video.current;
     if (!element) return;
-    wanted.current = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Plays only while on screen. A browser may refuse (battery saver): the poster stays.
+    wanted.current = true;
+    const start = () => { if (wanted.current && element.paused) element.play().catch(() => {}); };
+    // Rests while off screen, and carries on when it is back.
+    let visible = true;
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && wanted.current) element.play().catch(() => {});
-      else element.pause();
+      visible = entry.isIntersecting;
+      if (visible) start(); else element.pause();
+      setPlaying(!element.paused);
     });
     observer.observe(element);
+    start();
+    // Some phones refuse to start a video by themselves (iPhone Low Power Mode) but allow
+    // it from a touch, and browsers may stop it in a background tab: try again then.
+    const retry = () => { if (visible && !document.hidden) start(); };
+    const events = ["touchend", "click", "keydown"] as const;
+    events.forEach((name) => window.addEventListener(name, retry, { passive: true }));
+    document.addEventListener("visibilitychange", retry);
     // A turned phone or resized window gets the other cut.
     const upright = window.matchMedia("(max-aspect-ratio: 1/1)");
-    const swap = () => { element.load(); if (wanted.current) element.play().catch(() => {}); };
+    const swap = () => { element.load(); retry(); };
     upright.addEventListener("change", swap);
-    return () => { observer.disconnect(); upright.removeEventListener("change", swap); };
+    return () => {
+      observer.disconnect();
+      events.forEach((name) => window.removeEventListener(name, retry));
+      document.removeEventListener("visibilitychange", retry);
+      upright.removeEventListener("change", swap);
+    };
   }, [edit]);
 
   const toggle = () => {
@@ -49,9 +63,9 @@ export function HeroVideo({ edit, className = "", buttonClassName = "bottom-6 ri
         {/* Its own two sizes already; next/image has nothing to add. */}
         <img src={files.widePoster} alt="" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover object-top" />
       </picture>
-      <video key={edit} ref={video} muted loop playsInline preload="none" tabIndex={-1} disablePictureInPicture
-        onPlaying={() => { setPlaying(true); setStarted(true); }} onPause={() => setPlaying(false)}
-        className={`absolute inset-0 h-full w-full object-cover object-top ${started ? "opacity-100" : "opacity-0"}`}>
+      <video key={edit} ref={video} autoPlay muted loop playsInline preload="auto" tabIndex={-1} disablePictureInPicture
+        onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)}
+        className="absolute inset-0 h-full w-full object-cover object-top">
         <source media="(max-aspect-ratio: 1/1)" src={files.tall} type="video/mp4" />
         <source src={files.wide} type="video/mp4" />
       </video>
