@@ -6,7 +6,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { TalentCard } from "@/components/TalentCard";
-import { cmsMediaUrl, getSiteSettings } from "@/features/cms/queries";
+import { cmsMediaUrl, getNavigation, getSiteSettings } from "@/features/cms/queries";
 import { getPublicBoards, getRoster } from "@/features/public/queries";
 import { HERO_VIDEO_URL, SITE_MEDIA, siteOrigin } from "@/lib/site";
 import { HomeHero } from "@/components/HomeHero";
@@ -20,7 +20,7 @@ function Headline({ text }: { text?: string }) {
 export default async function Home() {
   // Rendered per request from cached data (see features/public/cache.ts).
   await connection();
-  const [publicTalents, settings, boards] = await Promise.all([getRoster({ limit: 8 }), getSiteSettings(), getPublicBoards()]);
+  const [publicTalents, settings, boards, { liveSlugs }] = await Promise.all([getRoster({ limit: 8 }), getSiteSettings(), getPublicBoards(), getNavigation()]);
   // The hero is always the home video (components/HomeHero.tsx). The About image comes
   // from Dashboard → Website → Settings; until one is chosen, the agency's own B-roll
   // is used (SITE_MEDIA), never stock photography.
@@ -94,7 +94,8 @@ export default async function Home() {
           {settings.home_about.text && <p className="serif mt-8 max-w-md text-[19px] leading-[1.5] text-[var(--muted)]">{settings.home_about.text}</p>}
           <div className="mt-10 flex flex-wrap gap-4">
             <Link href="/#contact" className="label flex items-center gap-3 bg-[var(--ink)] px-8 py-4 text-white hover:bg-[#2c2c2a]">Work with 42 <ArrowRight size={14} aria-hidden /></Link>
-            <Link href="/about" className="label flex items-center gap-3 border border-[var(--ink)] px-8 py-4 hover:bg-[var(--ink)] hover:text-white">Our story</Link>
+            {/* Only once an About page is published (Dashboard → Website); it was a 404 before. */}
+            {liveSlugs.has("about") && <Link href="/about" className="label flex items-center gap-3 border border-[var(--ink)] px-8 py-4 hover:bg-[var(--ink)] hover:text-white">Our story</Link>}
           </div>
         </div>
       </section>

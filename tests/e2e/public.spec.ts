@@ -123,6 +123,13 @@ test.describe("CMS routes", () => {
     expect(response?.status()).toBeLessThan(400);
   });
 
+  test("no link on the home page leads to a missing page", async ({ page, request }) => {
+    await page.goto("/");
+    const paths = await page.locator('a[href^="/"]').evaluateAll((links) => [...new Set(links.map((link) => link.getAttribute("href")!.split("#")[0]))].filter((path) => path && path !== "/join"));
+    const statuses = await Promise.all(paths.map(async (path) => ({ path, status: (await request.get(path)).status() })));
+    expect(statuses.filter(({ status }) => status >= 400)).toEqual([]);
+  });
+
   test("the home page uses no stock photography", async ({ page }) => {
     await page.goto("/");
     const sources = await page.locator("img").evaluateAll((images) => images.map((image) => (image as HTMLImageElement).currentSrc || (image as HTMLImageElement).src));
