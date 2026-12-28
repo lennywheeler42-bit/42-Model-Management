@@ -8,7 +8,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { TalentCard } from "@/components/TalentCard";
 import { cmsMediaUrl, getSiteSettings } from "@/features/cms/queries";
 import { getPublicBoards, getRoster } from "@/features/public/queries";
-import { HERO_FRAMES, HERO_VIDEO_URL, SITE_MEDIA, siteOrigin } from "@/lib/site";
+import { HERO_VIDEO_URL, SITE_MEDIA, siteOrigin } from "@/lib/site";
 import { HomeHero } from "@/components/HomeHero";
 
 // Two-line display headings: the second line is set in italics.
@@ -21,13 +21,9 @@ export default async function Home() {
   // Rendered per request from cached data (see features/public/cache.ts).
   await connection();
   const [publicTalents, settings, boards] = await Promise.all([getRoster({ limit: 8 }), getSiteSettings(), getPublicBoards()]);
-  // Hero and About images come from Dashboard → Website → Settings; until they are
-  // chosen, the agency's own B-roll is used (SITE_MEDIA), never stock photography.
-  // The hero film plays over the image, which shows while it loads and for visitors
-  // who prefer less motion.
-  // A hero image chosen in Website → Settings takes the third place in the spread.
-  const chosenHero = cmsMediaUrl(settings.home_hero.image_path);
-  const heroFrames = chosenHero ? [HERO_FRAMES[0], HERO_FRAMES[1], { src: chosenHero, wide: "50% 20%", narrow: "50% 20%" }] : HERO_FRAMES;
+  // The hero is always the home video (components/HomeHero.tsx). The About image comes
+  // from Dashboard → Website → Settings; until one is chosen, the agency's own B-roll
+  // is used (SITE_MEDIA), never stock photography.
   const aboutImage = cmsMediaUrl(settings.home_about.image_path) ?? SITE_MEDIA.about;
   const topBoards = boards.filter((board) => board.depth === 0);
   const site = siteOrigin() ?? "";
@@ -44,9 +40,9 @@ export default async function Home() {
 
   return (
     <main className="overflow-hidden">
-      {/* The agency's portraits, faces in full; the film is one click away. */}
-      <HomeHero frames={heroFrames} film={HERO_VIDEO_URL} header={<SiteHeader dark showLogo={false} />}
-        logo={<BrandLogo variant="full" alt="42 Model Management" priority className="h-auto w-[clamp(220px,27vw,460px)] drop-shadow-[0_22px_64px_rgba(0,0,0,.65)]" />} />
+      {/* The agency's B-roll, cut for this page; the film is one click away. */}
+      <HomeHero film={HERO_VIDEO_URL} header={<SiteHeader dark showLogo={false} />}
+        logo={<BrandLogo variant="full" alt="42 Model Management" priority className="h-auto w-[clamp(200px,20vw,340px)] drop-shadow-[0_22px_64px_rgba(0,0,0,.65)]" />} />
 
       {topBoards.length > 0 && <nav aria-label="Boards" className="border-b border-[var(--line)] bg-[var(--paper)]">
         <div className="no-scrollbar container flex gap-8 overflow-x-auto sm:justify-center sm:gap-14">

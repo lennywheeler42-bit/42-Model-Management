@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { after, connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
+import { PageHero } from "@/components/PageHero";
 import { SiteHeader } from "@/components/SiteHeader";
 import { TalentCard } from "@/components/TalentCard";
 import { ProfileView } from "@/features/public/ProfileView";
 import { getPublicBoards, getPublicProfile, getRoster } from "@/features/public/queries";
 import { findRedirect } from "@/features/cms/queries";
 import { SiteFooter } from "@/components/SiteFooter";
+import { boardHeroEdit } from "@/lib/hero-videos";
 import { createPublicSupabaseClient } from "@/lib/supabase/public";
 
 type Params = { params: Promise<{ path: string[] }> };
@@ -74,13 +76,12 @@ export default async function ModelsPathPage({ params }: Params) {
   const parent = boards.find((item) => item.id === board.parent_id);
   const talents = await getRoster({ boardPath: board.path });
   return <main className="min-h-screen bg-[var(--paper)]">
-    <SiteHeader />
-    <section className="container pb-16 pt-32 sm:pb-24 sm:pt-44">
-      <Link href={parent ? `/models/${parent.path}` : "/models"} className="label-sm mb-8 inline-flex items-center gap-2 text-[var(--muted)] hover:text-[var(--ink)]"><ArrowLeft size={14} aria-hidden />{parent ? parent.name : "All talent"}</Link>
-      <div className="flex flex-col justify-between gap-8 border-b border-[var(--line)] pb-12 md:flex-row md:items-end">
-        <div><p className="label-sm mb-5 text-[var(--muted)]">{parent ? parent.name : "Board"}</p><h1 className="display text-[clamp(56px,10vw,150px)] uppercase leading-[.84] tracking-[-.01em]">{board.name.split(" / ").pop()}</h1></div>
-        {board.description && <p className="serif max-w-sm text-[18px] leading-snug text-[var(--muted)]">{board.description}</p>}
-      </div>
+    <SiteHeader dark />
+    <PageHero edit={boardHeroEdit(board.path)} eyebrow={parent ? parent.name : "Board"} title={board.name.split(" / ").pop() as string}
+      back={<Link href={parent ? `/models/${parent.path}` : "/models"} className="label-sm mb-6 inline-flex items-center gap-2 text-white/80 hover:text-white"><ArrowLeft size={14} aria-hidden />{parent ? parent.name : "All talent"}</Link>}>
+      {board.description && <p className="serif max-w-sm text-[18px] leading-snug text-white/85">{board.description}</p>}
+    </PageHero>
+    <section className="container pb-16 sm:pb-24">
       {children.length > 0 && <nav aria-label={`${board.name} boards`} className="flex flex-wrap gap-2 pt-8">
         {children.map((child) => <Link key={child.id} href={`/models/${child.path}`} className="label-sm border border-[var(--line)] px-4 py-2.5 hover:border-[var(--ink)]">{child.name.split(" / ").pop()}</Link>)}
       </nav>}

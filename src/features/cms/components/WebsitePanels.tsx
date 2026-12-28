@@ -109,7 +109,6 @@ export type SettingsValue = {
 export function SettingsPanel({ settings }: { settings: SettingsValue }) {
   const { run, pending } = useMutation();
   const [value, setValue] = useState(settings);
-  const hero = (patch: Partial<SettingsValue["home_hero"]>) => setValue({ ...value, home_hero: { ...value.home_hero, ...patch } });
   const about = (patch: Partial<SettingsValue["home_about"]>) => setValue({ ...value, home_about: { ...value.home_about, ...patch } });
   const save = () => run("/api/dashboard/website/settings", {
     method: "PUT",
@@ -130,9 +129,6 @@ export function SettingsPanel({ settings }: { settings: SettingsValue }) {
         <TextField label="Location line" name="location_line" value={value.location_line ?? ""} onChange={(next) => setValue({ ...value, location_line: next })} />
         <TextareaField label="Contact heading (home page)" name="contact_heading" rows={2} className="sm:col-span-2" value={value.contact_heading} onChange={(next) => setValue({ ...value, contact_heading: next })} hint="A second line is shown in italics." />
       </div>
-    </Card>
-    <Card title="Home page — top" description="The home page opens with the agency film and logo, as on 42modelmanagement.com. This image shows while the film loads, and for visitors who prefer less motion.">
-      <MediaField label="Background image" value={value.home_hero.image_path} onChange={(path) => hero({ image_path: path })} />
     </Card>
     <Card title="Home page — about">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

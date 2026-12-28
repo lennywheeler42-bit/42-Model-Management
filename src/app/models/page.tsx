@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { PageHero } from "@/components/PageHero";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { TalentCard } from "@/components/TalentCard";
@@ -31,12 +32,11 @@ export default async function ModelsPage({ searchParams }: { searchParams: Searc
 
   return (
     <main className="min-h-screen bg-[var(--paper)]">
-      <SiteHeader />
-      <section className="container pb-16 pt-32 sm:pb-24 sm:pt-44">
-        <div className="flex flex-col justify-between gap-8 border-b border-[var(--line)] pb-10 md:flex-row md:items-end">
-          <div><p className="label-sm mb-5 text-[var(--muted)]">The roster</p><h1 className="display text-[clamp(56px,10vw,150px)] uppercase leading-[.84] tracking-[-.01em]">All talent</h1></div>
-          <div className="max-w-xs"><p className="serif text-[18px] leading-snug text-[var(--muted)]">Search our working roster by board, measurements or skills.</p><Link href="/#contact" className="label-sm mt-5 flex w-fit items-center gap-2 border-b border-[var(--ink)] pb-1">Book talent <ArrowUpRight size={13} aria-hidden /></Link></div>
-        </div>
+      <SiteHeader dark />
+      <PageHero edit="models" eyebrow="The roster" title="All talent">
+        <div className="max-w-xs shrink-0"><p className="serif text-[18px] leading-snug text-white/85">Search our working roster by board, measurements or skills.</p><Link href="/#contact" className="label-sm mt-5 flex w-fit items-center gap-2 border-b border-white pb-1">Book talent <ArrowUpRight size={13} aria-hidden /></Link></div>
+      </PageHero>
+      <section className="container pb-16 sm:pb-24">
         <div id="search" className="scroll-mt-6 pt-10">
           <RosterFilterBar key={rosterQuery(filters, { page: undefined })} filters={filters} boards={boards} options={options} />
           <div className="mb-8 flex items-center justify-between text-[10px] font-800 uppercase tracking-[.15em] text-[var(--muted)]">

@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Play } from "lucide-react";
 import type { CSSProperties } from "react";
+import { HeroVideo } from "@/components/HeroVideo";
 import { PHOTO_QUALITY, type ProfileImage } from "../types";
 
 // The longest word of a name, in em of the display face (uppercase letters average
@@ -15,15 +16,18 @@ export function nameWidth(name: string) {
 // the name, the model's category, measurements and the booking button. Nothing is
 // cropped: the photo keeps its own shape (object-contain on black), so the
 // photographer's frame is what the client sees. On phones the cover comes first,
-// then the same details underneath.
+// then the same details underneath. Behind both, very dark, runs the studio film: the
+// camera and no people, so nobody but the model is ever seen on their page.
 export function ProfileHero({ cover, name, categories, stats, bookingHref, firstName, hasDigitals, hasVideo, backHref }: {
   cover: ProfileImage; name: string; categories: string[]; stats: { label: string; value: string }[];
   bookingHref: string; firstName: string; hasDigitals: boolean; hasVideo: boolean; backHref: string;
 }) {
-  return <section aria-label={`${name}, cover`} className="bg-[#0b0b0a] text-white">
+  return <section aria-label={`${name}, cover`} className="relative overflow-hidden bg-[#0b0b0a] text-white">
+    <HeroVideo edit="studio" />
+    <div aria-hidden className="absolute inset-0 bg-black/55" />
     {/* Wide screens: photo and details meet at the middle of the page and the whole
         first screen fits a laptop, booking button included. */}
-    <div className="mx-auto grid max-w-[1600px] lg:h-[100svh] lg:max-h-[1000px] lg:min-h-[640px] lg:grid-cols-2">
+    <div className="relative mx-auto grid max-w-[1600px] lg:h-[100svh] lg:max-h-[1000px] lg:min-h-[640px] lg:grid-cols-2">
       <div className="relative h-[78svh] min-h-[460px] min-w-0 lg:h-auto">
         <Image src={cover.src} alt={cover.alt} fill priority quality={PHOTO_QUALITY} sizes="(max-width: 1024px) 100vw, 50vw"
           className="animate-[fade-in_1.2s_ease-out] object-contain object-center pt-16 lg:object-right lg:pb-10 lg:pl-10 lg:pr-8 lg:pt-24" />

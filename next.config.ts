@@ -61,6 +61,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // Hero videos and posters: versioned names (src/lib/hero-videos.ts), so kept for a year.
+      { source: "/media/hero/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       // Signed-in pages must never be stored by shared caches.
       { source: "/(dashboard|portal|preview|login)/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
       // CDS Import opens CDS / WebForFashion in a popup and receives data from it

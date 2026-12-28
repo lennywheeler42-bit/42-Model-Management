@@ -183,3 +183,25 @@ test.describe("content security policy", () => {
     expect(violations).toEqual([]);
   });
 });
+
+test.describe("hero videos", () => {
+  for (const path of ["/", "/models", "/models/women", "/models/men/commercial", "/models/teens", "/login", "/this-page-does-not-exist-e2e"]) {
+    test(`${path} opens with a playing video that can be paused`, async ({ page }) => {
+      await page.goto(path);
+      const video = page.locator("video").first();
+      await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.2);
+      const upright = await page.evaluate(() => window.matchMedia("(max-aspect-ratio: 1/1)").matches);
+      expect(await video.evaluate((element: HTMLVideoElement) => element.currentSrc)).toContain(upright ? "-tall-" : "-wide-");
+      await page.getByRole("button", { name: /pause the background video/i }).click();
+      expect(await video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+    });
+  }
+
+  test("nothing moves for visitors who prefer less motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    expect(await page.locator("video").first().evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+    await expect(page.getByRole("button", { name: /play the background video/i })).toBeVisible();
+  });
+});

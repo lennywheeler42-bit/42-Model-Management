@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { UnauthorizedState } from "@/components/ui/States";
 import { getAgencyContext } from "@/lib/agency-auth";
-import { parseSections } from "@/features/cms/blocks";
+import { opensDark, parseSections } from "@/features/cms/blocks";
 import { Blocks } from "@/features/cms/BlockRenderer";
 import { getEditorPage } from "@/features/cms/queries";
 
@@ -33,7 +33,7 @@ export default async function PagePreview({ params }: { params: Promise<{ id: st
         <Link href={`/dashboard/website/pages/${id}`} className="ml-auto rounded-md border border-white/30 px-3 py-1.5 font-800 uppercase tracking-[.12em] hover:bg-white hover:text-[#20211f]">Back to editor</Link>
       </div>
     </div>
-    <SiteHeader dark={first?.type === "hero" && first.data.theme === "dark"} />
+    <SiteHeader dark={opensDark(first)} />
     {first?.type !== "hero" && <div className="h-[88px]" aria-hidden />}
     <Blocks sections={sections} />
     <SiteFooter />

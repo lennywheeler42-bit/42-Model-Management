@@ -36,8 +36,14 @@ export type BlockType = keyof typeof blockSchemas;
 export type BlockData<T extends BlockType> = z.output<(typeof blockSchemas)[T]>;
 export type Section = { [T in BlockType]: { id: string; type: T; data: BlockData<T> } }[BlockType];
 
+// A page's opening hero with no image of its own plays the agency video, which is dark
+// whatever the theme, so the site header over it is white (BlockRenderer.tsx).
+export function opensDark(section: Section | undefined) {
+  return section?.type === "hero" && (section.data.theme === "dark" || !section.data.image_path);
+}
+
 export const BLOCK_LABELS: Record<BlockType, { label: string; hint: string }> = {
-  hero: { label: "Hero", hint: "Large heading with an optional background image and button" },
+  hero: { label: "Hero", hint: "Large heading and button over the agency video, or an image of your own" },
   rich_text: { label: "Text", hint: "Headings, paragraphs, lists and links (Markdown)" },
   image: { label: "Image", hint: "One image with alt text and caption" },
   video: { label: "Video", hint: "YouTube or Vimeo embed" },

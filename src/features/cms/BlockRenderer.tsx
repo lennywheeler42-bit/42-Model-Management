@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { HeroVideo } from "@/components/HeroVideo";
 import { TalentCard } from "@/components/TalentCard";
 import { getPublicBoards } from "@/features/public/queries";
 import { searchRoster } from "@/features/public/search";
@@ -23,10 +24,13 @@ function Button({ href, label, dark }: { href: string; label: string; dark?: boo
 
 function Hero({ data, first }: { data: BlockData<"hero">; first: boolean }) {
   const image = cmsMediaUrl(data.image_path);
-  const dark = data.theme === "dark";
+  // The page's opening is the agency video, unless staff chose an image for it.
+  const video = first && !image;
+  const dark = video || data.theme === "dark";
   return <section className={`relative flex min-h-[min(720px,90vh)] items-end ${dark ? "bg-[var(--ink)] text-white" : "bg-[var(--cream)] text-[var(--ink)]"}`}>
     {image && <><Image src={image} alt="" fill priority={first} sizes="100vw" className="object-cover" /><div className={`absolute inset-0 ${dark ? "bg-gradient-to-t from-black/70 via-black/25 to-black/10" : "bg-gradient-to-t from-[var(--cream)]/90 via-[var(--cream)]/40 to-transparent"}`} /></>}
-    <div className="container relative pb-16 pt-40 sm:pb-24">
+    {video && <><HeroVideo edit="development" /><div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/50" /></>}
+    <div className="container relative z-10 pb-16 pt-40 sm:pb-24">
       {data.eyebrow && <p className="eyebrow mb-6 opacity-80">{data.eyebrow}</p>}
       {first ? <h1 className="display max-w-4xl text-[clamp(52px,9vw,128px)] leading-[.85] tracking-[-.045em]">{data.heading}</h1>
         : <h2 className="display max-w-4xl text-[clamp(44px,7vw,104px)] leading-[.88] tracking-[-.04em]">{data.heading}</h2>}

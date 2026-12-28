@@ -3,7 +3,7 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { after, connection } from "next/server";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { isReservedSlug } from "@/features/cms/blocks";
+import { isReservedSlug, opensDark } from "@/features/cms/blocks";
 import { Blocks } from "@/features/cms/BlockRenderer";
 import { cmsMediaUrl, findRedirect, getPublishedPage } from "@/features/cms/queries";
 import { createPublicSupabaseClient } from "@/lib/supabase/public";
@@ -48,7 +48,7 @@ export default async function CmsPage({ params }: Params) {
     notFound();
   }
 
-  const darkHero = page.sections[0]?.type === "hero" && page.sections[0].data.theme === "dark";
+  const darkHero = opensDark(page.sections[0]);
   const hasHero = page.sections[0]?.type === "hero";
   return <main className="min-h-screen bg-[var(--paper)]">
     <SiteHeader dark={darkHero} />
