@@ -28,6 +28,8 @@ const FILTERS = [
   { key: "cds", label: "From CDS", matches: (photo: MediaPhoto) => photo.source === "cds" },
 ] as const;
 
+const approved = (photo: MediaPhoto) => (photo.review_status ?? "approved") === "approved";
+
 export function PhotoManager({ talentId, photos, canManage }: { talentId: string; photos: MediaPhoto[]; canManage: boolean }) {
   const { run, pending } = useMutation();
   const toast = useToast();
@@ -114,6 +116,19 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
     void saveOrder(next);
   }
 
+  // The website shows the primary photo only if it is on the website; a private one
+  // would leave the old picture up. So a private photo is put there too, after asking.
+  async function makePrimary(photo: MediaPhoto) {
+    if (!photo.public) {
+      if (!window.confirm("This photo is private. Put it on the website and make it the profile picture?")) return;
+      const published = await run(`${base}/${photo.id}`, { method: "PATCH", body: { public: true }, refresh: photo.featured });
+      if (!published) return;
+    }
+    if (photo.featured) return toast.success("Profile picture is now on the website");
+    // Refreshed even if this fails: the photo may already be on the website by now.
+    if (!(await run(`${base}/featured`, { body: { photo_id: photo.id }, success: "Profile picture changed" }))) router.refresh();
+  }
+
   async function publishAll() {
     setPublishing(true);
     let published = 0, failed = 0;
@@ -161,6 +176,14 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
         <span><strong>{onSite} of {order.length}</strong> photo{order.length === 1 ? "" : "s"} {onSite === 1 ? "is" : "are"} on the website.{!onSite && " The website shows only photos marked “On website”, so this profile will have no pictures until you add some."}</span>
         {ready > 0 && <Button size="sm" variant={onSite ? "secondary" : "primary"} icon={<Globe2 size={13} />} disabled={pending || publishing}
           onClick={() => { if (ready < 25 || window.confirm(`Put all ${ready} private photos on the public website?`)) void publishAll(); }}>{publishing ? "Publishing…" : `Show all on website (${ready})`}</Button>}
+      </div>;
+    })()}
+
+    {canManage && (() => {
+      const hidden = order.find((photo) => photo.featured && !photo.public);
+      return hidden && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#f8e8df] px-4 py-3 text-xs text-[#8a3f22]">
+        <span><strong>The profile picture is private,</strong> so the website and the preview show another photo instead.</span>
+        {approved(hidden) ? <Button size="sm" icon={<Globe2 size={13} />} disabled={pending || publishing} onClick={() => void makePrimary(hidden)}>Show it on the website</Button> : <span>Approve the photo first.</span>}
       </div>;
     })()}
 
@@ -218,7 +241,7 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
         {canManage && <div className="flex flex-wrap gap-1">
           <IconButton label="Move earlier" onClick={() => move(index, -1)} disabled={pending || index === 0}><ArrowUp size={13} /></IconButton>
           <IconButton label="Move later" onClick={() => move(index, 1)} disabled={pending || index === visible.length - 1}><ArrowDown size={13} /></IconButton>
-          <IconButton label={photo.featured ? "Primary image" : "Make primary image"} disabled={pending || photo.featured} onClick={() => run(`${base}/featured`, { body: { photo_id: photo.id }, success: "Primary image set" })}><Star size={13} /></IconButton>
+          <IconButton label={photo.featured ? "Profile picture" : approved(photo) ? "Make profile picture" : "Approve this photo before making it the profile picture"} disabled={pending || photo.featured || !approved(photo)} onClick={() => void makePrimary(photo)}><Star size={13} /></IconButton>
           <IconButton label="Edit photo (crop or flip)" onClick={() => setCropping(photo.id)}><Crop size={13} /></IconButton>
           <IconButton label="Edit details" onClick={() => setEditing(photo)}><Pencil size={13} /></IconButton>
           <IconButton label="Archive image" disabled={pending} onClick={() => window.confirm("Archive this image? It is removed from the website and hidden here; the original file is kept.") && run(`${base}/${photo.id}`, { method: "PATCH", body: { archived: true }, success: "Image archived" })}><Archive size={13} /></IconButton>
