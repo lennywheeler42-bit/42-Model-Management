@@ -18,7 +18,7 @@ import { refreshPublicSite } from "@/features/public/cache";
 export const maxDuration = 60;
 
 const fraction = z.number().min(0).max(1);
-const schema = z.object({ x: fraction, y: fraction, width: fraction.positive(), height: fraction.positive(), aspect: z.string().trim().max(20) })
+const schema = z.object({ x: fraction, y: fraction, width: fraction.positive(), height: fraction.positive(), aspect: z.string().trim().max(20), flipped: z.boolean().optional() })
   .refine((crop) => crop.x + crop.width <= 1.001 && crop.y + crop.height <= 1.001, "The crop is outside the photo");
 
 type Photo = { id: string; storage_bucket: string; storage_path: string; public_storage_path: string | null; thumbnail_path: string | null; cropped_path: string | null; crop: unknown; public: boolean; width: number | null; height: number | null };
@@ -92,7 +92,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       await supabase.storage.from(LIBRARY_BUCKET).remove([path]);
       return NextResponse.json({ error: CHANGED_MEANWHILE }, { status: 409 });
     }
-    await writeAudit(supabase, { action: "media.cropped", entityType: "talent", entityId: id, metadata: { photo_id: photo.id, aspect: parsed.data.aspect } });
+    await writeAudit(supabase, { action: "media.cropped", entityType: "talent", entityId: id, metadata: { photo_id: photo.id, aspect: parsed.data.aspect, flipped: parsed.data.flipped ?? false } });
     return NextResponse.json({ ok: true });
   } catch (failure) {
     if (uploaded) await supabase.storage.from(LIBRARY_BUCKET).remove([path]);

@@ -4,7 +4,9 @@
 // A crop is stored as fractions of the upright original, so it does not depend on the
 // size the editor happened to be shown at, and the frame can be reopened later.
 
-export type Crop = { x: number; y: number; width: number; height: number };
+// flipped: the cut picture is mirrored left to right. The frame itself is always
+// measured on the photo as it was taken, so flipping never moves the crop.
+export type Crop = { x: number; y: number; width: number; height: number; flipped?: boolean };
 export type Frame = { aspect: number; zoom: number; centerX: number; centerY: number };
 
 export const CROP_ASPECTS = [
@@ -15,6 +17,9 @@ export const CROP_ASPECTS = [
   { key: "4:3", label: "Landscape 4:3", ratio: 4 / 3 },
   { key: "16:9", label: "Wide 16:9", ratio: 16 / 9 },
 ] as const;
+
+// The photo's own shape: nothing is cut off at zoom 1 (to flip a photo without cropping).
+export const FULL_ASPECT = "full";
 
 export const MAX_ZOOM = 5;
 

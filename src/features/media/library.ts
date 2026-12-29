@@ -56,7 +56,8 @@ export async function makeCrop(bytes: Buffer, crop: Crop) {
   const { width, height } = uprightSize(info.width ?? 1, info.height ?? 1, info.orientation);
   // Rotate first, as a separate pass: the crop is measured on the upright picture.
   const upright = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS }).rotate().toBuffer();
-  return sharp(upright, { limitInputPixels: MAX_INPUT_PIXELS }).extract(cropPixels(crop, width, height)).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
+  const cut = sharp(upright, { limitInputPixels: MAX_INPUT_PIXELS }).extract(cropPixels(crop, width, height));
+  return (crop.flipped ? cut.flop() : cut).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
 }
 
 export async function readStored(supabase: SupabaseClient, bucket: string, path: string) {

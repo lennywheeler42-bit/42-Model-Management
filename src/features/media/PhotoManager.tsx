@@ -219,7 +219,7 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
           <IconButton label="Move earlier" onClick={() => move(index, -1)} disabled={pending || index === 0}><ArrowUp size={13} /></IconButton>
           <IconButton label="Move later" onClick={() => move(index, 1)} disabled={pending || index === visible.length - 1}><ArrowDown size={13} /></IconButton>
           <IconButton label={photo.featured ? "Primary image" : "Make primary image"} disabled={pending || photo.featured} onClick={() => run(`${base}/featured`, { body: { photo_id: photo.id }, success: "Primary image set" })}><Star size={13} /></IconButton>
-          <IconButton label="Crop or reposition" onClick={() => setCropping(photo.id)}><Crop size={13} /></IconButton>
+          <IconButton label="Edit photo (crop or flip)" onClick={() => setCropping(photo.id)}><Crop size={13} /></IconButton>
           <IconButton label="Edit details" onClick={() => setEditing(photo)}><Pencil size={13} /></IconButton>
           <IconButton label="Archive image" disabled={pending} onClick={() => window.confirm("Archive this image? It is removed from the website and hidden here; the original file is kept.") && run(`${base}/${photo.id}`, { method: "PATCH", body: { archived: true }, success: "Image archived" })}><Archive size={13} /></IconButton>
         </div>}

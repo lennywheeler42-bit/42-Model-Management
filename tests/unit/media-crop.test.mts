@@ -109,3 +109,9 @@ test("website copies: small photos are enlarged on the server and sharpened a li
   // Sharpening is capped however small the photo.
   assert.equal(webCopyPlan(273, 371).sigma, 1.4);
 });
+
+test("the full-photo shape cuts nothing off, so a photo can be flipped without cropping", () => {
+  for (const imageAspect of [2 / 3, 3 / 2, 802 / 1218]) {
+    assert.deepEqual(frameToCrop(imageAspect, { aspect: imageAspect, zoom: 1, centerX: 0.5, centerY: 0.5 }), { x: 0, y: 0, width: 1, height: 1 });
+  }
+});
