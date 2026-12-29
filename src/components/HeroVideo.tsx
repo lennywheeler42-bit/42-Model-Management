@@ -53,6 +53,8 @@ export function HeroVideo({ edit, className = "" }: { edit: HeroEdit; className?
       <video key={edit} ref={video} autoPlay muted loop playsInline preload="auto" tabIndex={-1} disablePictureInPicture
         className="absolute inset-0 h-full w-full object-cover object-top">
         <source media="(max-aspect-ratio: 1/1)" src={files.tall} type="video/mp4" />
+        {/* 1440p only where a screen can show it: it is nearly twice the download. */}
+        {files.max && <source media="(min-width: 1921px), (min-width: 1200px) and (min-resolution: 1.5dppx)" src={files.max} type="video/mp4" />}
         <source src={files.wide} type="video/mp4" />
       </video>
     </div>

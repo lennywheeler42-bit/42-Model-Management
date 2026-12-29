@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Play, X } from "lucide-react";
 import { HeroVideo } from "./HeroVideo";
 
-// Home page hero: the home cut of the agency's B-roll, full screen, with the logo low
+// Home page hero: a cut of three of the agency's finished films, full screen, with the logo low
 // over it so it never covers a face. The agency film, with sound, plays from
 // "Watch the film".
 export function HomeHero({ film, header, logo }: { film: string; header: ReactNode; logo: ReactNode }) {

@@ -1,15 +1,16 @@
 // The hero videos (public/media/hero), cut from the agency's own B-roll on Google
 // Drive by scripts/media/hero-videos.py. Each has a wide cut and a tall one for
-// phones, with its first frame as the poster. The files are cached for a year
+// phones, with its first frame as the poster. The home film (from the agency's finished
+// productions, 60 frames a second) also has a 1440p cut for large and sharp screens. The files are cached for a year
 // (next.config.ts): when one changes, bump the version here and in the script.
 export const HERO_EDITS = ["home", "models", "women", "men", "teens", "commercial", "development", "studio"] as const;
 export type HeroEdit = (typeof HERO_EDITS)[number];
 
-const VERSION = "v1";
+const VERSIONS: Partial<Record<HeroEdit, string>> = { home: "v2" };
 
 export function heroFiles(edit: HeroEdit) {
-  const file = (shape: "wide" | "tall", type: "mp4" | "jpg") => `/media/hero/${edit}-${shape}-${VERSION}.${type}`;
-  return { wide: file("wide", "mp4"), tall: file("tall", "mp4"), widePoster: file("wide", "jpg"), tallPoster: file("tall", "jpg") };
+  const file = (shape: "max" | "wide" | "tall", type: "mp4" | "jpg") => `/media/hero/${edit}-${shape}-${VERSIONS[edit] ?? "v1"}.${type}`;
+  return { max: edit === "home" ? file("max", "mp4") : null, wide: file("wide", "mp4"), tall: file("tall", "mp4"), widePoster: file("wide", "jpg"), tallPoster: file("tall", "jpg") };
 }
 
 // A board's video, from its path: "men/commercial" → commercial, "women/curve" →

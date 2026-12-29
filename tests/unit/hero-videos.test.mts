@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { boardHeroEdit, HERO_EDITS, heroFiles } from "../../src/lib/hero-videos.ts";
 
 test("every hero video has its wide and tall cut and posters", () => {
-  for (const edit of HERO_EDITS) for (const file of Object.values(heroFiles(edit))) {
+  for (const edit of HERO_EDITS) for (const file of Object.values(heroFiles(edit))) if (file) {
     assert.ok(existsSync(new URL(`../../public${file}`, import.meta.url)), file);
   }
 });
