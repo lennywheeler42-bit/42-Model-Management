@@ -85,13 +85,13 @@ http://localhost:3000/auth/callback
 https://<your-vercel-domain>/auth/callback
 ```
 
-Google sign-in authenticates a user but does not grant agency access. The owner must explicitly allowlist each email under **Team access**. Access comes only from `public.agency_members`, which the database binds to the signed-in Auth user once that user's email is confirmed. Profiles and role rows are synced from it automatically. The last active owner cannot be demoted or removed.
+Staff access works only for accounts with a confirmed `@42modelmanagement.com` email; the database enforces it (migration 048). Google sign-in authenticates a user but does not grant agency access. The owner must explicitly allowlist each email under **Team access**. Access comes only from `public.agency_members`, which the database binds to the signed-in Auth user once that user's email is confirmed. Profiles and role rows are synced from it automatically. The last active owner cannot be demoted or removed.
 
-The production owner is `lennywheeler42@gmail.com` (`Lenny Wheeler`). If the owner membership ever needs to be restored, run this in the Supabase SQL Editor. It works whether or not the owner has signed in yet:
+The production owner is `lenny@42modelmanagement.com` (`Lenny Wheeler`). If the owner membership ever needs to be restored, run this in the Supabase SQL Editor. It works whether or not the owner has signed in yet:
 
 ```sql
 insert into public.agency_members (email, full_name, role, status)
-values (lower('lennywheeler42@gmail.com'), 'Lenny Wheeler', 'owner', 'active')
+values (lower('lenny@42modelmanagement.com'), 'Lenny Wheeler', 'owner', 'active')
 on conflict ((lower(email))) do update set role = 'owner', status = 'active', updated_at = now();
 ```
 

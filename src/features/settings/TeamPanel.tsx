@@ -61,7 +61,7 @@ export function TeamPanel({ members }: { members: Member[] }) {
   return <div className="grid grid-cols-1 gap-6 xl:grid-cols-[340px_1fr]">
     <form onSubmit={approve} className="min-w-0 space-y-4 rounded-xl border border-[#e7e7e3] bg-white p-5">
       <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f4e3da] text-[#a4502f]"><UserPlus size={17} /></span>
-        <div><h2 className="text-sm font-800">Approve an email</h2><p className="text-[11px] text-[#6b6d66]">They sign in with Google, or with a temporary password you set.</p></div></div>
+        <div><h2 className="text-sm font-800">Approve an email</h2><p className="text-[11px] text-[#6b6d66]">Only @42modelmanagement.com emails. They sign in with Google, or with a temporary password you set.</p></div></div>
       <TextField label="Work email" name="email" type="email" required autoComplete="off" />
       <TextField label="Full name" name="fullName" />
       <SelectField label="Role" name="role" defaultValue="read_only" options={ROLE_OPTIONS} hint="Start with the least access needed." />

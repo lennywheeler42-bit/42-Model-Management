@@ -1,10 +1,12 @@
 import { safePath } from "@/lib/safe-path";
+import { STAFF_EMAIL_MESSAGE } from "@/lib/staff-email";
 import { AuthShell } from "./AuthShell";
 import { LoginForm } from "./LoginForm";
 
 export const metadata = { title: "Sign in" };
 
 const errors: Record<string, string> = {
+  staff_domain: STAFF_EMAIL_MESSAGE,
   not_authorized: "This email is not approved for the agency dashboard. Ask the owner to add it under Team access.",
   oauth_callback_failed: "Sign-in could not be completed. Please try again.",
   link_expired: "That link has expired or was already used. Request a new one below.",

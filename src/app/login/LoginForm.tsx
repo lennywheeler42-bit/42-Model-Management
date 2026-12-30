@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { isStaffEmail, STAFF_EMAIL_DOMAIN, STAFF_EMAIL_MESSAGE } from "@/lib/staff-email";
 import { authButton, authError, authInput, authLabel, authNotice } from "./AuthShell";
 
 export function LoginForm({ nextPath, initialError = "", initialNotice = "" }: { nextPath: string; initialError?: string; initialNotice?: string }) {
@@ -13,6 +14,7 @@ export function LoginForm({ nextPath, initialError = "", initialNotice = "" }: {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!isStaffEmail(email.trim())) { setError(STAFF_EMAIL_MESSAGE); return; }
     setLoading(true); setError("");
     const { error: signInError } = await createClient().auth.signInWithPassword({ email, password });
     if (signInError) {
@@ -44,7 +46,7 @@ export function LoginForm({ nextPath, initialError = "", initialNotice = "" }: {
     <div className="my-6 flex items-center gap-3 text-[9px] font-800 uppercase tracking-[.18em] text-[#6b6d66]"><span className="h-px flex-1 bg-[#e7e3dc]" />or<span className="h-px flex-1 bg-[#e7e3dc]" /></div>
     <form onSubmit={submit} className="space-y-4">
       {initialNotice && !error && <p className={authNotice}>{initialNotice}</p>}
-      <label className={authLabel}>Work email<input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className={authInput} placeholder="you@agency.com" /></label>
+      <label className={authLabel}>Work email<input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className={authInput} placeholder={`you@${STAFF_EMAIL_DOMAIN}`} /></label>
       <label className={authLabel}>Password<input required type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className={authInput} placeholder="••••••••" /></label>
       {error && <p className={authError} role="alert">{error}</p>}
       <button disabled={loading} className={authButton}>{loading ? "Signing in…" : "Sign in with email"}</button>

@@ -81,7 +81,7 @@ describe("public visibility flags (all migrations)", () => {
   });
 
   test("signed-in staff still read through their own permissions", async () => {
-    const rows = (await as(db, { id: ids.owner, email: "owner@example.test" }, "select count(*)::int as n from public.talent")).rows;
+    const rows = (await as(db, { id: ids.owner, email: "owner@42modelmanagement.com" }, "select count(*)::int as n from public.talent")).rows;
     assert.ok(rows[0].n >= 2);
   });
 });

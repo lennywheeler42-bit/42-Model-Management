@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { destinationAfterSignIn } from "@/features/auth/staff-gate";
 import { safePath } from "@/lib/safe-path";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
   if (tokenHash && type && types.includes(type)) {
     const supabase = await createServerSupabaseClient();
     const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
-    if (!error) return NextResponse.redirect(new URL(next, url.origin));
+    if (!error) return NextResponse.redirect(new URL(await destinationAfterSignIn(supabase, next), url.origin));
   }
   return NextResponse.redirect(new URL(`${next.startsWith("/portal") ? "/portal/login" : "/login"}?error=link_expired`, url.origin));
 }

@@ -2,6 +2,7 @@ import { cache } from "react";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { hasAll, toPermissionSet, type Permission, type PermissionSet } from "@/lib/permissions";
+import { isStaffEmail } from "@/lib/staff-email";
 import { recentGoogleSignIn } from "@/lib/mfa-policy";
 
 export const ownerManagedRoles = [
@@ -53,7 +54,7 @@ export const getAgencyContext = cache(async () => {
   let verified = assurance?.currentLevel === "aal2" || recentGoogleSignIn(assurance?.currentAuthenticationMethods, providers);
   if (mfaRole && !verified) verified = (await supabase.rpc("email_mfa_verified")).data === true;
   const needsMfa = mfaRole && !verified;
-  const authorized = typedMembership?.status === "active" && permissionSet.has("dashboard.access") && !needsMfa;
+  const authorized = typedMembership?.status === "active" && isStaffEmail(user.email) && permissionSet.has("dashboard.access") && !needsMfa;
 
   return { supabase, user, profile: profile as AgencyProfile | null, membership: typedMembership, permissions: permissionSet, authorized, needsMfa } as const;
 });

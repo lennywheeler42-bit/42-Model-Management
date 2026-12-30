@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { destinationAfterSignIn } from "@/features/auth/staff-gate";
 import { safePath } from "@/lib/safe-path";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -20,5 +21,5 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL(`${next.startsWith("/portal") ? "/portal/login" : "/login"}?error=${failure}`, requestUrl.origin));
   }
 
-  return NextResponse.redirect(new URL(next, requestUrl.origin));
+  return NextResponse.redirect(new URL(await destinationAfterSignIn(supabase, next), requestUrl.origin));
 }

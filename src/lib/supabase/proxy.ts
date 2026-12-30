@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabasePublicEnv } from "@/lib/env";
+import { isStaffEmail } from "@/lib/staff-email";
 
 // Refreshes the Supabase session and routes people to the right area:
 // staff → /dashboard, talent logins → /portal. RLS remains the real boundary;
@@ -43,6 +44,7 @@ export async function updateSupabaseSession(request: NextRequest) {
     return inPortal ? redirect("/portal/login", { error: "not_invited" }) : redirect("/login", { error: "not_authorized" });
   }
   if (inDashboard && membership.role === "talent") return redirect("/portal");
+  if (inDashboard && !isStaffEmail(user.email)) return redirect("/login", { error: "staff_domain" });
   if (inPortal && membership.role !== "talent") return redirect("/dashboard");
   return response;
 }

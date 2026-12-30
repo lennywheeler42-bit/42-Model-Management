@@ -108,7 +108,7 @@ describe("role-restricted modules", () => {
 
 describe("membership lifecycle", () => {
   test("owner cannot choose a member's user_id directly", async () => {
-    assert.ok(await rejects(db, users.owner, `insert into public.agency_members (email, role, status, user_id) values ('x@example.test', 'booker', 'active', '${ids.outsider}')`));
+    assert.ok(await rejects(db, users.owner, `insert into public.agency_members (email, role, status, user_id) values ('x@42modelmanagement.com', 'booker', 'active', '${ids.outsider}')`));
   });
 
   test("owner approving an existing confirmed user binds and syncs their profile", async () => {
@@ -145,8 +145,8 @@ describe("membership lifecycle", () => {
       values (lower('${email}'), 'Owner', 'owner', 'active')
       on conflict ((lower(email))) do update set role = 'owner', status = 'active', updated_at = now();`;
     await superuser(recovery(users.owner.email));
-    await superuser(recovery("future-owner@example.test"));
-    const rows = await superuser("select email, role, status from public.agency_members where email in ($1, 'future-owner@example.test') order by email", [users.owner.email]);
+    await superuser(recovery("future-owner@42modelmanagement.com"));
+    const rows = await superuser("select email, role, status from public.agency_members where email in ($1, 'future-owner@42modelmanagement.com') order by email", [users.owner.email]);
     assert.deepEqual(rows.map((row) => row.role + ":" + row.status), ["owner:active", "owner:active"]);
     assert.equal((await as(db, users.owner, "select public.has_role('owner') as ok")).rows[0].ok, true);
   });

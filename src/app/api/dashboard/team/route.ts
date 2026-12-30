@@ -3,6 +3,7 @@ import { z } from "zod";
 import { databaseError, writeAudit } from "@/lib/api";
 import { ownerManagedRoles, requireApi } from "@/lib/agency-auth";
 import { siteOrigin } from "@/lib/site";
+import { isStaffEmail, STAFF_EMAIL_DOMAIN } from "@/lib/staff-email";
 import { firstIssue } from "@/lib/validation";
 import { createMemberAccount } from "@/features/team/accounts";
 
@@ -42,6 +43,8 @@ export async function POST(request: Request) {
   if (existingError) return databaseError(existingError, "load the team");
   if (existing?.role === "owner") return NextResponse.json({ error: "Owner access is changed from the database, not the team form" }, { status: 400 });
   if (password && existing?.user_id) return NextResponse.json({ error: "This person already has an account. They can change their password in My profile, or use “Forgot password” on the sign-in page." }, { status: 400 });
+
+  if (!isStaffEmail(email) && status !== "suspended") return NextResponse.json({ error: `Staff accounts must use a @${STAFF_EMAIL_DOMAIN} email` }, { status: 400 });
 
   const payload = { email, full_name: fullName, role, status, invited_by: user.id, updated_at: new Date().toISOString() };
   const query = existing

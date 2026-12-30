@@ -65,14 +65,14 @@ export const ids = {
 };
 
 export const users = {
-  owner: { id: ids.owner, email: "owner@example.test" },
-  readOnly: { id: ids.readOnly, email: "readonly@example.test" },
-  creative: { id: ids.creative, email: "creative@example.test" },
-  accounting: { id: ids.accounting, email: "accounting@example.test" },
-  talentManager: { id: ids.talentManager, email: "manager@example.test" },
+  owner: { id: ids.owner, email: "owner@42modelmanagement.com" },
+  readOnly: { id: ids.readOnly, email: "readonly@42modelmanagement.com" },
+  creative: { id: ids.creative, email: "creative@42modelmanagement.com" },
+  accounting: { id: ids.accounting, email: "accounting@42modelmanagement.com" },
+  talentManager: { id: ids.talentManager, email: "manager@42modelmanagement.com" },
   outsider: { id: ids.outsider, email: "outsider@example.test" },
-  lateInvitee: { id: ids.lateInvitee, email: "late@example.test" },
-  unconfirmed: { id: ids.unconfirmed, email: "unconfirmed@example.test" },
+  lateInvitee: { id: ids.lateInvitee, email: "late@42modelmanagement.com" },
+  unconfirmed: { id: ids.unconfirmed, email: "unconfirmed@42modelmanagement.com" },
 };
 
 function migrationFiles(upto) {
@@ -87,21 +87,21 @@ function migrationFiles(upto) {
 async function seedLegacyState(db) {
   await db.exec(`
     insert into public.agency_members (email, full_name, role, status) values
-      ('owner@example.test', 'Owner', 'owner', 'active'),
-      ('readonly@example.test', 'Read Only', 'read_only', 'active'),
-      ('creative@example.test', 'Creative', 'creative', 'active'),
-      ('accounting@example.test', 'Accounting', 'accounting', 'active'),
-      ('manager@example.test', 'Manager', 'talent_manager', 'active'),
-      ('unconfirmed@example.test', 'Unconfirmed', 'booker', 'active');
+      ('owner@42modelmanagement.com', 'Owner', 'owner', 'active'),
+      ('readonly@42modelmanagement.com', 'Read Only', 'read_only', 'active'),
+      ('creative@42modelmanagement.com', 'Creative', 'creative', 'active'),
+      ('accounting@42modelmanagement.com', 'Accounting', 'accounting', 'active'),
+      ('manager@42modelmanagement.com', 'Manager', 'talent_manager', 'active'),
+      ('unconfirmed@42modelmanagement.com', 'Unconfirmed', 'booker', 'active');
 
     insert into auth.users (id, email, email_confirmed_at) values
-      ('${ids.owner}', 'owner@example.test', now()),
-      ('${ids.readOnly}', 'readonly@example.test', now()),
-      ('${ids.creative}', 'creative@example.test', now()),
-      ('${ids.accounting}', 'accounting@example.test', now()),
-      ('${ids.talentManager}', 'manager@example.test', now()),
+      ('${ids.owner}', 'owner@42modelmanagement.com', now()),
+      ('${ids.readOnly}', 'readonly@42modelmanagement.com', now()),
+      ('${ids.creative}', 'creative@42modelmanagement.com', now()),
+      ('${ids.accounting}', 'accounting@42modelmanagement.com', now()),
+      ('${ids.talentManager}', 'manager@42modelmanagement.com', now()),
       ('${ids.outsider}', 'outsider@example.test', now()),
-      ('${ids.lateInvitee}', 'late@example.test', now());
+      ('${ids.lateInvitee}', 'late@42modelmanagement.com', now());
 
     insert into public.talent (id, slug, first_name, last_name, display_name, date_of_birth, publication_status, show_on_website, is_minor)
     values
@@ -127,7 +127,7 @@ async function seedLegacyState(db) {
 
   // The S1 exploit, as it works before 009: an unapproved Google user rewrites
   // their own profile to impersonate the owner.
-  await as(db, users.outsider, `update public.profiles set email = 'owner@example.test', role = 'owner', status = 'active' where id = '${ids.outsider}'`);
+  await as(db, users.outsider, `update public.profiles set email = 'owner@42modelmanagement.com', role = 'owner', status = 'active' where id = '${ids.outsider}'`);
 }
 
 export async function createDatabase({ upto = Number.POSITIVE_INFINITY } = {}) {
@@ -158,7 +158,7 @@ let generatedUsers = 0;
 export function newUser(label) {
   generatedUsers += 1;
   const suffix = generatedUsers.toString(16).padStart(12, "0");
-  return { id: `20000000-0000-0000-0000-${suffix}`, email: `${label}-${generatedUsers}@example.test` };
+  return { id: `20000000-0000-0000-0000-${suffix}`, email: `${label}-${generatedUsers}@42modelmanagement.com` };
 }
 
 // Runs one statement the way PostgREST would for this caller: inside a transaction,

@@ -1,18 +1,9 @@
 -- Development-only seed: fictional identities, never real people. Never run on production.
--- Role, permission and board rows come from the migrations. Auth users are created
--- through Supabase Auth; the allowlist rows below bind to them once each confirms
--- their email (password sign-up or magic link in a local stack).
+-- Role, permission and board rows come from the migrations.
 -- Tests replay this file after the migrations (tests/rls/seed.test.mjs).
 
-insert into public.agency_members (email, full_name, role, status) values
-  ('owner@example.test', 'Test Owner', 'owner', 'active'),
-  ('admin@example.test', 'Test Administrator', 'administrator', 'active'),
-  ('manager@example.test', 'Test Talent Manager', 'talent_manager', 'active'),
-  ('booker@example.test', 'Test Booker', 'booker', 'active'),
-  ('creative@example.test', 'Test Creative', 'creative', 'active'),
-  ('accounting@example.test', 'Test Accounting', 'accounting', 'active'),
-  ('readonly@example.test', 'Test Read Only', 'read_only', 'active')
-on conflict ((lower(email))) do nothing;
+-- No staff rows: staff accounts must be on the agency domain (migration 048), and a
+-- seed must never create access for a real address.
 
 insert into public.talent (id, slug, first_name, last_name, display_name, location, gender, publication_status, show_on_website, show_in_search, show_age, is_minor, guardian_required, consent_status, public_bio)
 values

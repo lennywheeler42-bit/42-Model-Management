@@ -87,3 +87,11 @@ Rotate the keys before launch, after any suspected leak, and when a developer le
 3. **Update** local `.env.local` files and the GitHub secrets.
 4. **Revoke** the old keys in Supabase.
 5. **Also rotate** the Google OAuth client secret and the GHL webhook secret (`GHL_WEBHOOK_SECRET`) if they may have leaked.
+
+## Owner on the agency domain
+
+Staff access works only for `@42modelmanagement.com` accounts (migration 048), the owner included. The migration refuses to run until an owner on that domain can sign in. To move the owner to a new address on the domain:
+
+1. In Settings -> Team access, approve the new address as Administrator with a temporary password. Open the confirmation email, sign in and choose a new password.
+2. In the Supabase SQL editor: `update public.agency_members set role = 'owner', updated_at = now() where email = '<new address>' and user_id is not null;` It must change one row.
+3. Suspend the old owner row. The database refuses this if no other active owner exists. (Migration 048 does it by itself for an address on another domain.)
