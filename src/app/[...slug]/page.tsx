@@ -6,6 +6,8 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { isReservedSlug, opensDark } from "@/features/cms/blocks";
 import { Blocks } from "@/features/cms/BlockRenderer";
 import { cmsMediaUrl, findRedirect, getPublishedPage } from "@/features/cms/queries";
+import { oldProfileName, oldSiteTarget } from "@/features/public/old-site";
+import { getSitemapEntries } from "@/features/public/queries";
 import { createPublicSupabaseClient } from "@/lib/supabase/public";
 
 type Params = { params: Promise<{ slug: string[] }> };
@@ -45,6 +47,9 @@ export default async function CmsPage({ params }: Params) {
       if (target.permanent) permanentRedirect(target.to_path);
       redirect(target.to_path);
     }
+    const old = oldSiteTarget(path, oldProfileName(path) ? (await getSitemapEntries()).talent.map((item) => item.slug) : []);
+    if (old?.permanent) permanentRedirect(old.to);
+    if (old) redirect(old.to);
     notFound();
   }
 

@@ -11,8 +11,13 @@ test("site origin accepts the usual ways of writing an address", () => {
 });
 
 test("site origin adds https:// when the scheme is missing", () => {
-  assert.equal(siteOrigin("42-model-management.vercel.app"), "https://42-model-management.vercel.app");
+  assert.equal(siteOrigin("example.com"), "https://example.com");
   assert.equal(siteOrigin("www.42modelmanagement.com/"), "https://www.42modelmanagement.com");
+});
+
+test("a Vercel address counts as the agency's own domain", () => {
+  assert.equal(siteOrigin("https://42-model-management-kappa.vercel.app"), "https://www.42modelmanagement.com");
+  assert.equal(siteOrigin("42-model-management.vercel.app"), "https://www.42modelmanagement.com");
 });
 
 test("an unset or invalid address is ignored instead of throwing", () => {

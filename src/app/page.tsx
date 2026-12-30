@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -16,6 +17,8 @@ function Headline({ text }: { text?: string }) {
   const [first, ...rest] = (text ?? "").split("\n");
   return <>{first}{rest.length > 0 && <><br /><em>{rest.join(" ")}</em></>}</>;
 }
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
   // Rendered per request from cached data (see features/public/cache.ts).

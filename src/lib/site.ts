@@ -28,11 +28,15 @@ export const AGENCY_TIME_ZONE = "America/Chicago";
 // The site's public origin from NEXT_PUBLIC_SITE_URL, e.g. "https://www.example.com".
 // Tolerates a missing scheme, a trailing slash or a path; returns null when unset
 // or not a valid http(s) address, so a bad setting can never break the build.
+// A *.vercel.app address counts as SITE_ORIGIN: search engines, the sitemap and
+// emailed links must always carry the agency's own domain (live since 2026-12-31).
+export const SITE_ORIGIN = "https://www.42modelmanagement.com";
 export function siteOrigin(value = process.env.NEXT_PUBLIC_SITE_URL): string | null {
   const raw = value?.trim();
   if (!raw) return null;
   try {
     const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+    if (url.hostname.endsWith(".vercel.app")) return SITE_ORIGIN;
     return url.protocol === "https:" || url.protocol === "http:" ? url.origin : null;
   } catch {
     return null;
