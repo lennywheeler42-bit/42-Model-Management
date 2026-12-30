@@ -108,6 +108,13 @@ export async function getAssignedBoardIds(supabase: SupabaseClient, id: string) 
   return (data ?? []).map((row) => row.board_id as string);
 }
 
+// The photo each assigned board shows instead of the profile picture (null: none chosen).
+export async function getBoardPhotoIds(supabase: SupabaseClient, id: string) {
+  const { data, error } = await supabase.from("talent_board_assignments").select("board_id,photo_id").eq("talent_id", id);
+  if (error) throw error;
+  return new Map((data ?? []).map((row) => [row.board_id as string, row.photo_id as string | null]));
+}
+
 export async function getRecords<T = Record<string, unknown>>(supabase: SupabaseClient, table: string, id: string, order: { column: string; ascending?: boolean } = { column: "created_at" }) {
   const { data, error } = await supabase.from(table).select("*").eq("talent_id", id).order(order.column, { ascending: order.ascending ?? true });
   if (error) throw error;

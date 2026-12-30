@@ -5,7 +5,7 @@ import { feetInches, heightLabel, lengthLabel, shoeLabel } from "@/lib/format";
 import { PLACEHOLDER_IMAGE, type PublicBoard, type PublicProfile, type TalentCardData } from "./types";
 import { log } from "@/lib/log";
 import { publicCache } from "./cache";
-import { boardAndDescendantPaths, cardBoard } from "./board-paths";
+import { boardAndDescendantPaths, cardBoard, cardPhoto } from "./board-paths";
 import { categoryOf } from "@/features/media/portfolio";
 
 // Public website reads. Always the anonymous role through the public-safe views, so
@@ -17,7 +17,7 @@ export type TalentRow = {
   height_cm: number | null; bust_cm: number | null; waist_cm: number | null; hips_cm: number | null; shoe_size: string | null;
   suit_size: string | null; inseam_cm: number | null; eye_color: string | null; hair_color: string | null;
   show_portfolio: boolean; show_videos: boolean;
-  boards: { id: string; name: string; path: string; sort_order: number | null }[] | null; board_paths: string[] | null;
+  boards: { id: string; name: string; path: string; sort_order: number | null; image_path?: string | null; image_alt?: string | null }[] | null; board_paths: string[] | null;
 };
 
 export const CARD_COLUMNS = "id,slug,display_name,featured,primary_image_path,primary_image_alt,height_cm,boards,board_paths";
@@ -29,14 +29,15 @@ export function publicImageUrl(supabase: SupabaseClient, path: string | null) {
 export function toCard(supabase: SupabaseClient, row: Pick<TalentRow, "id" | "slug" | "display_name" | "featured" | "primary_image_path" | "primary_image_alt" | "height_cm" | "boards" | "board_paths">, boardPath?: string): TalentCardData {
   const boards = row.boards ?? [];
   const board = cardBoard(boards, boardPath);
+  const photo = cardPhoto(boards, boardPath) ?? { path: row.primary_image_path, alt: row.primary_image_alt };
   return {
     id: row.id,
     slug: row.slug,
     name: row.display_name,
     height: row.height_cm ? feetInches(row.height_cm) : null,
     boardLabel: board?.name.split(" / ").pop() ?? "",
-    image: publicImageUrl(supabase, row.primary_image_path),
-    imageAlt: row.primary_image_alt || `${row.display_name} — 42 Model Management`,
+    image: publicImageUrl(supabase, photo.path),
+    imageAlt: photo.alt || `${row.display_name} — 42 Model Management`,
     featured: row.featured,
     boardPaths: row.board_paths ?? [],
   };

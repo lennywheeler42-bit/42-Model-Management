@@ -10,13 +10,14 @@ import type { PermissionSet } from "@/lib/permissions";
 import { heightLabel, lengthLabel, formatDate } from "@/lib/format";
 import { BoardAssignments } from "@/features/boards/BoardAssignments";
 import { toBoardChoice } from "@/features/boards/tree";
+import { BoardPhotos } from "@/features/media/BoardPhotos";
 import { CollectionManager } from "@/features/media/CollectionManager";
 import { PortfolioCurator } from "@/features/media/PortfolioCurator";
 import { PhotoManager } from "@/features/media/PhotoManager";
 import { VideoManager } from "@/features/media/VideoManager";
 import { loadMedia } from "@/features/media/queries";
 import { maskValue, MASKED_BANKING_FIELDS } from "../modules";
-import { getAssignedBoardIds, getPrivateDetails, getRecords, getSingleton, loadBoards } from "../queries";
+import { getAssignedBoardIds, getBoardPhotoIds, getPrivateDetails, getRecords, getSingleton, loadBoards } from "../queries";
 import type { TalentTabKey } from "../tabs";
 import type { TalentCore } from "../types";
 import { DocumentManager, type TalentDocument } from "./DocumentManager";
@@ -143,7 +144,7 @@ export async function TalentTabBody({ tab, talent, supabase, permissions }: Prop
       </div>;
     }
     case "media": {
-      const media = await loadMedia(supabase, id);
+      const [media, boards, boardPhotos] = await Promise.all([loadMedia(supabase, id), loadBoards(supabase), getBoardPhotoIds(supabase, id)]);
       const canManage = can("media.manage");
       return <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e7e7e3] bg-white px-5 py-4">
@@ -154,6 +155,8 @@ export async function TalentTabBody({ tab, talent, supabase, permissions }: Prop
             <ButtonLink href={`/dashboard/talent/${id}/comp-card`} size="sm" variant="secondary">Comp card</ButtonLink>
           </div>
         </div>
+        <Card><BoardPhotos talentId={id} photos={media.photos} canManage={canManage}
+          boards={boards.flat.filter((board) => board.isPublic && boardPhotos.has(board.id)).map((board) => ({ id: board.id, label: board.label, photoId: boardPhotos.get(board.id) ?? null }))} /></Card>
         <Card><PhotoManager talentId={id} photos={media.photos} canManage={canManage} /></Card>
         <Card><CollectionManager talentId={id} kind="portfolio" collections={media.portfolios} photos={media.photos} canManage={canManage} /></Card>
         <Card><CollectionManager talentId={id} kind="book" collections={media.books} photos={media.photos} canManage={canManage} /></Card>

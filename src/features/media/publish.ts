@@ -1,5 +1,7 @@
 import "server-only";
+import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { databaseError, writeAudit } from "@/lib/api";
 import { log } from "@/lib/log";
 import { staleCopies, WEB_COPY_VERSION } from "./copies";
 import { makeWebCopy, readStored } from "./library";
@@ -46,6 +48,34 @@ export async function publicCopyChanges(supabase: SupabaseClient, talentId: stri
     if (removal.error) return { changes: {}, error: removal.error };
   }
   return { changes: { public: false, publish_to_website: false, public_storage_path: null } };
+}
+
+// Before a photo becomes a picture the website shows (the profile picture, or one
+// board's): puts it on the website if it is private. A photo the talent sent needs
+// approval first. Returns the response to send when it cannot be used, else null.
+export async function showForPicture(supabase: SupabaseClient, talentId: string, photoId: string, reason: "profile picture" | "board picture"): Promise<NextResponse | null> {
+  const { data: photo, error: loadError } = await supabase.from("talent_photos")
+    .select("id,storage_path,storage_bucket,public_storage_path,cropped_path,public,review_status")
+    .eq("id", photoId).eq("talent_id", talentId).is("archived_at", null)
+    .maybeSingle<PublishablePhoto & { public: boolean; review_status: string | null }>();
+  if (loadError) return databaseError(loadError, "load the image");
+  if (!photo) return NextResponse.json({ error: "Image not found" }, { status: 404 });
+  if ((photo.review_status ?? "approved") !== "approved") return NextResponse.json({ error: `Approve this photo before making it the ${reason}.` }, { status: 409 });
+  if (photo.public && photo.public_storage_path) return null;
+
+  const result = await publicCopyChanges(supabase, talentId, photo, true);
+  if (result.error) return databaseError(result.error, "publish this image");
+  // Only if nobody changed the website copy meanwhile; otherwise this one is not needed.
+  const row = supabase.from("talent_photos").update({ ...result.changes, updated_at: new Date().toISOString() }).eq("id", photo.id);
+  const { data: saved, error } = await (photo.public_storage_path ? row.eq("public_storage_path", photo.public_storage_path) : row.is("public_storage_path", null)).select("id");
+  if (error || !saved?.length) {
+    if (result.ownCopy) await supabase.storage.from("talent-public").remove([result.ownCopy]);
+    if (error) return databaseError(error, "publish this image");
+    return NextResponse.json({ error: "This photo was just changed somewhere else. Refresh the page and try again." }, { status: 409 });
+  }
+  if (result.ownCopy) await sweepCopies(supabase, talentId, photo, { publicPath: result.ownCopy, croppedPath: photo.cropped_path ?? null });
+  await writeAudit(supabase, { action: "media.published", entityType: "talent", entityId: talentId, metadata: { photo_id: photo.id, reason } });
+  return null;
 }
 
 // Copies of a photo are named "<photo id>-…".
