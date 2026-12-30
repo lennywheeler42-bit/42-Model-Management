@@ -1,12 +1,13 @@
 // The hero videos (public/media/hero), cut from the agency's own B-roll on Google
 // Drive by scripts/media/hero-videos.py. Each has a wide cut and a tall one for
-// phones, with its first frame as the poster. The home film (from the agency's finished
-// productions, 60 frames a second) also has a 1440p cut for large and sharp screens. The files are cached for a year
+// phones, with its first frame as the poster. The home page
+// plays two, with sound and at 60 frames a second: "opening", then "home" (from the
+// agency's finished productions), which also has a 1440p cut for large and sharp screens. The files are cached for a year
 // (next.config.ts): when one changes, bump the version here and in the script.
-export const HERO_EDITS = ["home", "models", "women", "men", "teens", "commercial", "development", "studio"] as const;
+export const HERO_EDITS = ["opening", "home", "models", "women", "men", "teens", "commercial", "development", "studio"] as const;
 export type HeroEdit = (typeof HERO_EDITS)[number];
 
-const VERSIONS: Partial<Record<HeroEdit, string>> = { home: "v2" };
+const VERSIONS: Partial<Record<HeroEdit, string>> = { home: "v3" };
 
 export function heroFiles(edit: HeroEdit) {
   const file = (shape: "max" | "wide" | "tall", type: "mp4" | "jpg") => `/media/hero/${edit}-${shape}-${VERSIONS[edit] ?? "v1"}.${type}`;
@@ -18,7 +19,7 @@ export function heroFiles(edit: HeroEdit) {
 // staff add later, with no cut of its own, gets the roster's.
 export function boardHeroEdit(path: string): HeroEdit {
   const segments = path.split("/");
-  const known = (name: string | undefined) => HERO_EDITS.find((edit) => edit === name && edit !== "home" && edit !== "studio");
+  const known = (name: string | undefined) => HERO_EDITS.find((edit) => edit === name && edit !== "opening" && edit !== "home" && edit !== "studio");
   if (segments[0] === "teens") return "teens";
   return known(segments[segments.length - 1]) ?? known(segments[0]) ?? "models";
 }

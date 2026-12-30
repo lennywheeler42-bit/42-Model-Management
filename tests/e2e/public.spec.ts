@@ -205,11 +205,31 @@ test.describe("hero videos", () => {
 
   test("the video starts and loops by itself, even with reduced motion on", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
+    await page.goto("/models");
     const video = page.locator("video").first();
     await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.2);
     // Jump close to the end: it must come round to the beginning and keep playing.
     await video.evaluate((element: HTMLVideoElement) => { element.currentTime = element.duration - 0.5; });
     await expect.poll(() => video.evaluate((element: HTMLVideoElement) => !element.paused && element.currentTime > 0 && element.currentTime < 5), { timeout: 15_000 }).toBe(true);
+  });
+
+  test("the home page plays its two films in turn, with sound once asked for", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.goto("/");
+    // The film on screen: the one playing, in full view.
+    const now = () => page.evaluate(() => {
+      const video = [...document.querySelectorAll<HTMLVideoElement>("video[data-edit]")].find((each) => !each.paused && getComputedStyle(each).opacity === "1");
+      return video ? `${video.dataset.edit} ${video.muted ? "silent" : "sound"}` : "none";
+    });
+    const skipToEnd = (edit: string) => page.locator(`video[data-edit=${edit}]`).evaluate((video: HTMLVideoElement) => { video.currentTime = video.duration - 1; });
+    await expect.poll(now, { timeout: 20_000 }).toBe("opening silent");
+    await page.getByRole("button", { name: "Play sound" }).click();
+    await expect.poll(now).toBe("opening sound");
+    await skipToEnd("opening");
+    await expect.poll(now, { timeout: 20_000 }).toBe("home sound");
+    await page.getByRole("button", { name: "Mute" }).click();
+    await expect.poll(now).toBe("home silent");
+    await skipToEnd("home");
+    await expect.poll(now, { timeout: 20_000 }).toBe("opening silent");
   });
 });

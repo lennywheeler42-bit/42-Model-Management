@@ -1,17 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Play, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { ChevronDown, Play, Volume2, VolumeX, X } from "lucide-react";
 import { HeroVideo } from "./HeroVideo";
 
-// Home page hero: a cut of three of the agency's finished films, full screen, with the logo low
-// over it so it never covers a face. The agency film, with sound, plays from
+// Home page hero: two films one after the other, full screen, with the logo low over them so it
+// never covers a face. Browsers only start a video by itself when it is silent, so the
+// sound is turned on with the button. The agency film, with sound, plays from
 // "Watch the film".
 export function HomeHero({ film, header, logo }: { film: string; header: ReactNode; logo: ReactNode }) {
   const [playing, setPlaying] = useState(false);
+  const [sound, setSound] = useState(false);
+  const soundBlocked = useCallback(() => setSound(false), []);
 
   return <section className="relative h-[100svh] min-h-[560px] overflow-hidden bg-black text-white">
-    <HeroVideo edit="home" />
+    <HeroVideo edit="opening" then="home" sound={sound && !playing} onSoundBlocked={soundBlocked} />
     <div aria-hidden className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/70 via-black/30 to-transparent" />
     <div aria-hidden className="absolute inset-x-0 bottom-0 h-[60%] bg-gradient-to-t from-black/90 via-black/50 to-transparent" />
     {header}
@@ -21,6 +25,11 @@ export function HomeHero({ film, header, logo }: { film: string; header: ReactNo
     <button type="button" onClick={() => setPlaying(true)} className="label-sm absolute bottom-7 left-5 z-10 flex items-center gap-3 text-white/80 transition-colors hover:text-white sm:left-8">
       <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/60"><Play size={12} fill="currentColor" aria-hidden className="ml-0.5" /></span>
       Watch the film
+    </button>
+    {/* flushSync: the video must be unmuted within the tap itself, or phones refuse. */}
+    <button type="button" onClick={() => flushSync(() => setSound(!sound))} className="label-sm absolute bottom-7 right-5 z-10 flex items-center gap-3 text-white/80 transition-colors hover:text-white sm:right-8">
+      {sound ? "Mute" : "Play sound"}
+      <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/60">{sound ? <Volume2 size={15} strokeWidth={1.5} aria-hidden /> : <VolumeX size={15} strokeWidth={1.5} aria-hidden />}</span>
     </button>
     <a href="#roster" aria-label="Scroll to the roster" className="absolute bottom-7 left-1/2 z-10 hidden -translate-x-1/2 text-white/70 transition-colors hover:text-white sm:block"><ChevronDown size={26} strokeWidth={1} aria-hidden /></a>
     {playing && <Film src={film} onClose={() => setPlaying(false)} />}

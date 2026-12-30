@@ -17,6 +17,7 @@ test("a board gets its own cut, else its parent's, else the roster's", () => {
   assert.equal(boardHeroEdit("women/development"), "development");
   assert.equal(boardHeroEdit("influencers"), "models");
   assert.equal(boardHeroEdit("studio"), "models");
+  assert.equal(boardHeroEdit("opening"), "models");
 });
 
 test("teens boards only ever show the teens cut", () => {
