@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, ArrowDown, ArrowUp, Crop, Globe2, GripVertical, Lock, Pencil, Star, Upload } from "lucide-react";
+import { Archive, ArrowDown, ArrowUp, Check, Crop, Globe2, GripVertical, Lock, Pencil, Star, Upload, X } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -14,11 +14,14 @@ import { readForm } from "@/lib/read-form";
 import { useMutation } from "@/lib/use-mutation";
 import { PhotoCropDialog } from "./PhotoCropDialog";
 import { categoryLabel, categoryOf } from "./portfolio";
+import { selectionPlan, toggleSelection } from "./selection";
 import { IMAGE_MIME_TYPES, IMAGE_TYPES, MAX_IMAGE_BYTES, type MediaPhoto } from "./types";
 import { FinalError, runAll, withRetry } from "./upload";
 import { LIBRARY_BUCKET } from "./urls";
 
 const PAGE_SIZE = 48;
+// Showing a photo makes its web copy from the original, which can be very large.
+const WEBSITE_CHANGES_AT_ONCE = 3;
 const FILTERS = [
   { key: "all", label: "All", matches: () => true },
   { key: "website", label: "On website", matches: (photo: MediaPhoto) => photo.public },
@@ -45,6 +48,9 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
   const [shown, setShown] = useState(PAGE_SIZE);
   const [publishing, setPublishing] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [changing, setChanging] = useState<{ done: number; total: number; show: boolean } | null>(null);
+  const lastTicked = useRef<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const closeCrop = useCallback(() => setCropping(null), []);
   const base = `/api/dashboard/talents/${talentId}/media`;
@@ -89,8 +95,8 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
     router.refresh();
   }
 
-  // Closing the page stops the uploads: ask first.
-  const busy = Boolean(uploading);
+  // Closing the page stops uploads and website changes: ask first.
+  const busy = Boolean(uploading || changing);
   useEffect(() => {
     if (!busy) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -135,6 +141,34 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
     router.refresh();
   }
 
+  // Ticked photos. The buttons change only the photos that need it (selection.ts).
+  const plan = selectionPlan(order, selected);
+  const working = pending || publishing || Boolean(changing);
+
+  function tick(id: string, range: boolean) {
+    setSelected(toggleSelection(selected, visible.slice(0, shown).map((photo) => photo.id), id, range ? lastTicked.current : null));
+    lastTicked.current = id;
+  }
+
+  async function changeSelected(show: boolean) {
+    const targets = show ? plan.toShow : plan.toHide;
+    if (!targets.length) return;
+    if (!show && targets.some((photo) => photo.featured) && !window.confirm("The profile picture is one of the photos you are hiding. The website will show another photo instead. Hide it too?")) return;
+    setChanging({ done: 0, total: targets.length, show });
+    const failed = await runAll(targets, async (photo) => {
+      const response = await fetch(`${base}/${photo.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ public: show }) });
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? "It could not be saved.");
+    }, { atOnce: WEBSITE_CHANGES_AT_ONCE, onSettled: (done) => setChanging({ done, total: targets.length, show }) });
+    setChanging(null);
+    // Photos that failed stay ticked, so the same button tries them again.
+    setSelected(new Set(failed.map((failure) => failure.item.id)));
+    lastTicked.current = null;
+    const changed = targets.length - failed.length;
+    if (changed) toast.success(`${changed} photo${changed === 1 ? "" : "s"} ${show ? "now on" : "removed from"} the website`);
+    if (failed.length) toast.error(`${failed.length} photo${failed.length === 1 ? "" : "s"} could not be changed and ${failed.length === 1 ? "is" : "are"} still ticked: ${failed[0].reason}`);
+    router.refresh();
+  }
+
   function drop(targetId: string) {
     if (!dragging || dragging === targetId) return;
     const next = order.filter((photo) => photo.id !== dragging);
@@ -152,7 +186,7 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
 
   return <section className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h3 className="text-sm font-800">Images</h3><p className="mt-1 text-xs text-[#6b6d66]">{order.length} photo{order.length === 1 ? "" : "s"} in this gallery. New uploads are private. Click <strong>Show on website</strong> on a photo (or <strong>Show all on website</strong>) to put it on the public profile; click <strong>★</strong> to make a photo the profile picture, which also puts it on the website. Drag to reorder.</p></div>
+      <div><h3 className="text-sm font-800">Images</h3><p className="mt-1 text-xs text-[#6b6d66]">{order.length} photo{order.length === 1 ? "" : "s"} in this gallery. New uploads are private. Tick the photos you want, then choose <strong>Show on website</strong> or <strong>Hide from website</strong>. Hold Shift to tick a whole row; click <strong>★</strong> to make a photo the profile picture, which also puts it on the website. Drag to reorder.</p></div>
       {canManage && <>
         <input ref={input} type="file" accept={IMAGE_MIME_TYPES.join(",")} multiple className="sr-only" aria-label="Upload images" onChange={(event) => { void upload(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
         <Button size="sm" icon={<Upload size={13} />} disabled={Boolean(uploading)} onClick={() => input.current?.click()}>{uploading ? `Uploading ${uploading.done}/${uploading.total}…` : "Upload images"}</Button>
@@ -164,7 +198,7 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
       const ready = order.filter((photo) => !photo.public && (photo.review_status ?? "approved") === "approved").length;
       return <div className={`flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3 text-xs ${onSite ? "bg-[#e4eee5] text-[#3f6a45]" : "bg-[#f7ecd8] text-[#7a5520]"}`}>
         <span><strong>{onSite} of {order.length}</strong> photo{order.length === 1 ? "" : "s"} {onSite === 1 ? "is" : "are"} on the website.{!onSite && " The website shows only photos marked “On website”, so this profile will have no pictures until you add some."}</span>
-        {ready > 0 && <Button size="sm" variant={onSite ? "secondary" : "primary"} icon={<Globe2 size={13} />} disabled={pending || publishing}
+        {ready > 0 && <Button size="sm" variant={onSite ? "secondary" : "primary"} icon={<Globe2 size={13} />} disabled={working}
           onClick={() => { if (ready < 25 || window.confirm(`Put all ${ready} private photos on the public website?`)) void publishAll(); }}>{publishing ? "Publishing…" : `Show all on website (${ready})`}</Button>}
       </div>;
     })()}
@@ -173,7 +207,7 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
       const hidden = order.find((photo) => photo.featured && !photo.public);
       return hidden && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#f8e8df] px-4 py-3 text-xs text-[#8a3f22]">
         <span><strong>The profile picture is private,</strong> so the website and the preview show another photo instead.</span>
-        {approved(hidden) ? <Button size="sm" icon={<Globe2 size={13} />} disabled={pending || publishing} onClick={() => void makePrimary(hidden)}>Show it on the website</Button> : <span>Approve the photo first.</span>}
+        {approved(hidden) ? <Button size="sm" icon={<Globe2 size={13} />} disabled={working} onClick={() => void makePrimary(hidden)}>Show it on the website</Button> : <span>Approve the photo first.</span>}
       </div>;
     })()}
 
@@ -198,13 +232,28 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
         className={`rounded-full border px-3 py-1 text-xs font-700 ${filter === item.key ? "border-[#20211f] bg-[#20211f] text-white" : "border-[#dcdcd6] text-[#5f615b] hover:border-[#20211f]"}`}>{item.label} ({total})</button>;
     })}</div>}
 
+    {canManage && visible.length > 0 && <div className={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs ${plan.chosen.length || changing ? "sticky top-[72px] z-10 border-[#20211f] bg-white shadow-md" : "border-[#e7e7e3] bg-[#fafaf8]"}`} role="group" aria-label="Selected photos">
+      {changing ? <p role="status" className="py-1.5 font-700">{changing.show ? "Putting on the website" : "Removing from the website"}: {changing.done} of {changing.total}. Keep this page open.</p> : <>
+        <p className="mr-1 font-700" aria-live="polite">{plan.chosen.length ? `${plan.chosen.length} selected` : "Tick photos to show or hide them together"}</p>
+        {plan.chosen.length > 0 && <>
+          <Button size="sm" icon={<Globe2 size={13} />} disabled={working || !plan.toShow.length} onClick={() => void changeSelected(true)}>Show on website ({plan.toShow.length})</Button>
+          <Button size="sm" variant="secondary" icon={<Lock size={13} />} disabled={working || !plan.toHide.length} onClick={() => void changeSelected(false)}>Hide from website ({plan.toHide.length})</Button>
+        </>}
+        <Button size="sm" variant="ghost" icon={<Check size={13} />} disabled={working} onClick={() => setSelected(new Set([...selected, ...visible.map((photo) => photo.id)]))}>Select all ({visible.length})</Button>
+        {plan.chosen.length > 0 && <Button size="sm" variant="ghost" icon={<X size={13} />} disabled={working} onClick={() => { setSelected(new Set()); lastTicked.current = null; }}>Clear</Button>}
+        {plan.needApproval.length > 0 && <span className="text-[#7a5520]">{plan.needApproval.length} from the talent must be approved first.</span>}
+      </>}
+    </div>}
+
     {visible.length ? <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{visible.slice(0, shown).map((photo, index) => <li key={photo.id}
       draggable={canManage} onDragStart={() => setDragging(photo.id)} onDragEnd={() => setDragging(null)} onDragOver={(event) => { if (dragging) event.preventDefault(); }} onDrop={() => drop(photo.id)}
-      className={`group overflow-hidden rounded-lg border bg-white ${dragging === photo.id ? "opacity-40" : ""} ${photo.featured ? "border-[#a4502f]" : "border-[#e7e7e3]"}`}>
+      className={`group overflow-hidden rounded-lg border bg-white ${dragging === photo.id ? "opacity-40" : ""} ${selected.has(photo.id) ? "border-[#20211f] ring-2 ring-[#20211f]" : photo.featured ? "border-[#a4502f]" : "border-[#e7e7e3]"}`}>
       <div className="relative aspect-[3/4] bg-[#efefeb]">
         {photo.url && /* eslint-disable-next-line @next/next/no-img-element -- signed private URLs bypass the shared optimizer */
           <img src={photo.url} alt={photo.alt_text || photo.title || "Talent image"} loading="lazy" decoding="async" className="h-full w-full object-cover" style={photo.focal_point ? { objectPosition: `${photo.focal_point.x}% ${photo.focal_point.y}%` } : undefined} />}
-        <div className="absolute left-2 top-2 flex flex-wrap gap-1">
+        {/* The whole picture ticks the photo, for a mouse or a finger; the box is the keyboard's. */}
+        {canManage && <div aria-hidden onClick={(event) => { if (!working) tick(photo.id, event.shiftKey); }} className="absolute inset-0 cursor-pointer select-none" />}
+        <div className="pointer-events-none absolute left-2 right-11 top-2 flex flex-wrap gap-1">
           <span className="rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-800">#{order.indexOf(photo) + 1}</span>
           {photo.featured && <Badge tone="review">Primary</Badge>}
           {photo.cropped && <Badge tone="internal">Cropped</Badge>}
@@ -213,7 +262,9 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
           {photo.review_status === "pending" && <Badge tone="review">From talent · review</Badge>}
           {photo.review_status === "rejected" && <Badge tone="inactive">Not used</Badge>}
         </div>
-        {canManage && <span className="absolute right-2 top-2 hidden cursor-grab rounded bg-white/90 p-1 text-[#6f716b] group-hover:block" aria-hidden><GripVertical size={14} /></span>}
+        {canManage && <button type="button" role="checkbox" aria-checked={selected.has(photo.id)} aria-label={`Select photo ${order.indexOf(photo) + 1}`} disabled={working} onClick={(event) => tick(photo.id, event.shiftKey)}
+          className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md border-2 shadow-sm disabled:opacity-60 ${selected.has(photo.id) ? "border-[#20211f] bg-[#20211f] text-white" : "border-[#6b6d66] bg-white/90 text-transparent hover:border-[#20211f]"}`}><Check size={16} strokeWidth={3} aria-hidden /></button>}
+        {canManage && <span className="pointer-events-none absolute bottom-2 right-2 hidden cursor-grab rounded bg-white/90 p-1 text-[#6f716b] group-hover:block" aria-hidden><GripVertical size={14} /></span>}
       </div>
       <div className="space-y-2 p-3">
         <p className="truncate text-xs font-700" title={photo.title ?? undefined}>{photo.title || "Untitled"}</p>
@@ -223,7 +274,7 @@ export function PhotoManager({ talentId, photos, canManage }: { talentId: string
           <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(`${base}/${photo.id}`, { method: "PATCH", body: { review_status: "rejected" }, success: "Marked as not used" })}>Reject</Button>
         </div>}
         {canManage && <Button size="sm" className="w-full" variant={photo.public ? "success" : "secondary"} icon={photo.public ? <Globe2 size={13} /> : <Lock size={13} />}
-          disabled={pending || (!photo.public && Boolean(photo.review_status) && photo.review_status !== "approved")}
+          disabled={working || (!photo.public && Boolean(photo.review_status) && photo.review_status !== "approved")}
           title={photo.public ? "Click to remove from the website (the original is kept)" : "Click to show this photo on the website"}
           onClick={() => run(`${base}/${photo.id}`, { method: "PATCH", body: { public: !photo.public }, success: photo.public ? "Removed from the website" : "Now on the website" })}>
           {photo.public ? "On website" : photo.review_status && photo.review_status !== "approved" ? "Approve first" : "Show on website"}
